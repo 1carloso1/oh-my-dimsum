@@ -1,0 +1,32 @@
+import { OrderProvider } from "@/hooks/useOrder";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { HeroSection } from "@/components/sections/HeroSection";
+import { ProductosSection } from "@/components/sections/ProductosSection";
+import { MenuSection } from "@/components/sections/MenuSection";
+import { ProcesoSection } from "@/components/sections/ProcesoSection";
+import { TestimoniosSection } from "@/components/sections/TestimoniosSection";
+import { FAQSection } from "@/components/sections/FAQSection";
+import { ContactoSection } from "@/components/sections/ContactoSection";
+import { OrderBar } from "@/components/ui/OrderBar";
+import { WhatsAppFloat } from "@/components/ui/WhatsAppFloat";
+
+export default function Home() {
+  return (
+    <OrderProvider>
+      <Navbar />
+      <main>
+        <HeroSection />
+        <ProductosSection />
+        <MenuSection />
+        <ProcesoSection />
+        <TestimoniosSection />
+        <FAQSection />
+        <ContactoSection />
+      </main>
+      <Footer />
+      <OrderBar />
+      <WhatsAppFloat />
+    </OrderProvider>
+  );
+}

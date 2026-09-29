@@ -1,0 +1,56 @@
+"use client";
+
+import { useId, useState } from "react";
+import type { FAQ } from "@/types";
+import { cn } from "@/lib/utils";
+import { ChevronIcon } from "./Icons";
+
+export function Accordion({ items }: { items: FAQ[] }) {
+  const [open, setOpen] = useState<number | null>(0);
+  const baseId = useId();
+
+  return (
+    <div className="divide-y-2 divide-dashed divide-brand-blush">
+      {items.map((faq, i) => {
+        const isOpen = open === i;
+        const panelId = `${baseId}-panel-${i}`;
+        const buttonId = `${baseId}-button-${i}`;
+        return (
+          <div key={faq.question}>
+            <h3>
+              <button
+                id={buttonId}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => setOpen(isOpen ? null : i)}
+                className="flex w-full items-center justify-between gap-4 py-5 text-left font-display text-xl font-semibold text-brand-cocoa focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
+              >
+                {faq.question}
+                <ChevronIcon
+                  className={cn(
+                    "h-6 w-6 shrink-0 text-brand-berryText transition-transform duration-200",
+                    isOpen && "rotate-180",
+                  )}
+                />
+              </button>
+            </h3>
+            <div
+              id={panelId}
+              role="region"
+              aria-labelledby={buttonId}
+              className={cn(
+                "grid transition-[grid-template-rows] duration-200 ease-out",
+                isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+              )}
+            >
+              <div className="overflow-hidden">
+                <p className="pb-5 text-lg leading-relaxed text-brand-cocoaMuted">{faq.answer}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
