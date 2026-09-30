@@ -18,7 +18,7 @@ export const testimonios: Testimonio[] = [
     detail: "Paquete de 12 piezas y 3 rollos",
     foto: {
       src: "/productos/reseña-3.webp",
-      alt: "Tazón visto desde arriba con dumplings, gyozas, rollitos primavera y salsa",
+      alt: "Tazón con un gato detras",
       width: 1000, 
       height: 1000,
     },
@@ -26,12 +26,12 @@ export const testimonios: Testimonio[] = [
   },
   {
     quote:
-      "Los rollitos primavera crujen como deben y se nota que todo lo preparan al momento. Mi entrega fue en Sam's Club y todo llegó en su punto.",
+      "El sabor de las gyozas y dumplings explotan en tu boca y se nota que todo lo preparan al momento. Mi entrega fue en Sam's Club y todo llegó en su punto.",
     author: "Luis M.",
-    detail: "Rollitos primavera y gyozas",
+    detail: "Dumplings y gyozas",
     foto: {
       src: "/productos/reseña-2.webp",
-      alt: "Tazón cerrado con etiqueta de Oh My Dimsum!, dumplings, rollitos y salsa",
+      alt: "Tazón cerrado con dumplings, rollitos y salsa",
       width: 927,
       height: 1000,
     },
@@ -44,7 +44,7 @@ export const testimonios: Testimonio[] = [
     detail: "Varios platos para compartir",
     foto: {
       src: "/productos/reseña-1.webp",
-      alt: "Varios pedidos en tazones de cartón con la etiqueta de Oh My Dimsum!",
+      alt: "Tazon visto desde cerca",
       width: 975,
       height: 1000,
     },
