@@ -19,7 +19,7 @@ export const testimonios: Testimonio[] = [
     foto: {
       src: "/productos/reseña-3.jpg",
       alt: "Tazón visto desde arriba con dumplings, gyozas, rollitos primavera y salsa",
-      width: 1000,
+      width: 1000, 
       height: 1000,
     },
     esEjemplo: false,
