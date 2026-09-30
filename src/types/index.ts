@@ -57,7 +57,7 @@ export interface MenuItem {
   price: number;
 }
 
-export type MenuTone = "blush" | "coral" | "cream" | "outline";
+export type MenuTone = "blush" | "coral" | "cream" | "outline" | "ice";
 
 export interface MenuCategory {
   id: string;

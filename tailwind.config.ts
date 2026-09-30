@@ -31,6 +31,10 @@ const config: Config = {
           // Texto
           cocoa: "#3B2418",
           cocoaMuted: "#6E4E3E",
+                    // Azul "hielo" solo para la categoría Congelados del menú
+          ice: "#CFE9F7", // fondo de la caja
+          iceBorder: "#5AA9D6", // borde
+          iceTab: "#8CCBEE", // pestaña del título (texto cocoa encima, 8:1)
         },
       },
       fontFamily: {

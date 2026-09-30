@@ -10,6 +10,7 @@ const tones: Record<MenuTone, { box: string; tab: string }> = {
   coral: { box: "bg-brand-coral/20 border-brand-coral", tab: "bg-brand-coral text-brand-cocoa" },
   cream: { box: "bg-brand-bg border-brand-blush", tab: "bg-brand-blush text-brand-cocoa" },
   outline: { box: "bg-white border-brand-rose", tab: "bg-white text-brand-berryText border-[3px] border-brand-rose" },
+  ice: { box: "bg-brand-ice border-brand-iceBorder", tab: "bg-brand-iceTab text-brand-cocoa" },
 };
 
 export function MenuSection() {
