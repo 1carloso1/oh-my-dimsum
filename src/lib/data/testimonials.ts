@@ -43,7 +43,7 @@ export const testimonios: Testimonio[] = [
     author: "Fernanda R.",
     detail: "Varios platos para compartir",
     foto: {
-      src: "/productos/reseña-1.png",
+      src: "/productos/reseña-1.jpg",
       alt: "Varios pedidos en tazones de cartón con la etiqueta de Oh My Dimsum!",
       width: 975,
       height: 1000,
