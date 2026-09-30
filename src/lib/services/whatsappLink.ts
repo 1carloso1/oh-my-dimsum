@@ -18,7 +18,7 @@ export function formatPhone(international: string): string {
   return `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6, 8)} ${local.slice(8)}`;
 }
 
-export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido 🥟"): string {
+export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido"): string {
   return `https://wa.me/${getWhatsAppNumber()}?text=${encodeURIComponent(message)}`;
 }
 
@@ -26,5 +26,5 @@ export function buildOrderMessage(lines: OrderLine[], total: number): string {
   const detail = lines
     .map(({ item, quantity }) => `• ${quantity} × ${item.name} — ${formatMXN(item.price * quantity)}`)
     .join("\n");
-  return `¡Hola! Quiero hacer este pedido 🥟\n\n${detail}\n\nTotal: ${formatMXN(total)}`;
+  return `¡Hola! Quiero hacer este pedido\n\n${detail}\n\nTotal: ${formatMXN(total)}`;
 }

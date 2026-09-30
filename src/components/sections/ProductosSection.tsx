@@ -1,6 +1,7 @@
 import Image from "next/image";
-import { productos } from "@/lib/data/products";
+import { galeria, productos } from "@/lib/data/products";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { PhotoCarousel } from "@/components/ui/PhotoCarousel";
 
 export function ProductosSection() {
   return (
@@ -11,13 +12,17 @@ export function ProductosSection() {
           <Image
             src="/brand/dumplings-ilustracion.webp"
             alt=""
-            width={280}
-            height={151}
+            width={264}
+            height={148}
             className="w-44 sm:w-56"
           />
         </div>
 
-        <ul className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">
+        <div className="mt-10">
+          <PhotoCarousel fotos={galeria} label="Fotos de nuestros platillos" />
+        </div>
+
+        <ul className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-8">
           {productos.map((p) => (
             <li key={p.id} className="text-center sm:text-left">
               {p.image && (

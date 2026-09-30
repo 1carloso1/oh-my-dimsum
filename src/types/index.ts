@@ -5,7 +5,9 @@ export interface SiteConfig {
   city: string;
   description: string;
   url: string;
+  /** WhatsApp del negocio en formato internacional, sin "+", espacios ni guiones (ej. 524921234567). */
   whatsappNumber: string;
+  /** Mostrar la sección de testimonios (solo con testimonios reales aprobados, ver A7). */
   showTestimonials: boolean;
 }
 
@@ -29,6 +31,23 @@ export interface Producto {
   description: string;
   /** Ruta en /public. Opcional hasta recibir las fotos del cliente. */
   image?: string;
+}
+
+/** Foto de la galería de productos (sin categorías; se muestran en el orden del arreglo). */
+export interface FotoProducto {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+/** Punto y horario de entrega. Para agregar más, sumar otra entrada en lib/data/schedule.ts. */
+export interface Entrega {
+  /** En minúsculas, ej. "jueves y sábados". */
+  days: string;
+  /** Ej. "2 a 5 pm". */
+  hours: string;
+  places: string[];
 }
 
 export interface MenuItem {
@@ -61,6 +80,10 @@ export interface Testimonio {
   quote: string;
   author: string;
   detail?: string;
+  /** Foto que acompaña la reseña (del producto o, con permiso, de quien la escribió). */
+  foto?: FotoProducto;
+  /** true = reseña de ejemplo (no es de un cliente real). Se muestra con la etiqueta "Ejemplo". */
+  esEjemplo?: boolean;
 }
 
 export interface FAQ {
@@ -68,7 +91,7 @@ export interface FAQ {
   answer: string;
 }
 
-export type SocialKind = "whatsapp" | "facebook" | "maps";
+export type SocialKind = "whatsapp" | "instagram" | "maps";
 
 export interface SocialLink {
   kind: SocialKind;

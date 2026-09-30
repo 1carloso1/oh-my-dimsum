@@ -2,13 +2,15 @@ import Image from "next/image";
 import type { SocialKind } from "@/types";
 import { mapsEmbedUrl, socials } from "@/lib/data/socials";
 import { site } from "@/lib/data/site";
+import { entregas, entregasLabel, formatPlaces } from "@/lib/data/schedule";
 import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
+import { capitalize } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/Button";
-import { FacebookIcon, MapPinIcon, WhatsAppIcon } from "@/components/ui/Icons";
+import { ClockIcon, InstagramIcon, MapPinIcon, WhatsAppIcon } from "@/components/ui/Icons";
 
 const icons: Record<SocialKind, typeof WhatsAppIcon> = {
   whatsapp: WhatsAppIcon,
-  facebook: FacebookIcon,
+  instagram: InstagramIcon,
   maps: MapPinIcon,
 };
 
@@ -30,13 +32,30 @@ export function ContactoSection() {
           <Image
             src="/brand/mascota-delicioso.webp"
             alt=""
-            width={293}
-            height={366}
+            width={261}
+            height={360}
             className="mx-auto mt-10 hidden w-56 sm:mx-0 lg:block"
           />
         </div>
 
         <div className="mb-20 rounded-blob bg-brand-bg p-6 sm:mb-24 sm:p-8">
+          <div className="mb-6 border-b-2 border-dashed border-brand-blush pb-6">
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold text-brand-cocoa">
+              <ClockIcon className="h-5 w-5 text-brand-berryText" />
+              {entregasLabel}
+            </h3>
+            <ul className="mt-3 space-y-3">
+              {entregas.map((e) => (
+                <li key={`${e.days}-${e.hours}`}>
+                  <span className="block font-display text-xl font-bold text-brand-berryText">
+                    {capitalize(e.days)}, {e.hours}
+                  </span>
+                  <span className="block text-lg text-brand-cocoaMuted">{formatPlaces(e.places)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
           <ul className="space-y-5">
             {socials.map((s) => {
               const Icon = icons[s.kind];

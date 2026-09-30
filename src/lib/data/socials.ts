@@ -1,11 +1,7 @@
 import type { SocialLink } from "@/types";
-import {
-  buildWhatsAppLink,
-  formatPhone,
-  getWhatsAppNumber,
-} from "@/lib/services/whatsappLink";
+import { buildWhatsAppLink, formatPhone, getWhatsAppNumber } from "@/lib/services/whatsappLink";
 
-// Canales elegidos por el cliente: WhatsApp, Facebook y Google Maps.
+// Canales elegidos por el cliente: WhatsApp, Instagram y Google Maps.
 // href vacío = pendiente → el canal no se muestra como enlace hasta tener la URL real.
 export const socials: SocialLink[] = [
   {
@@ -15,10 +11,10 @@ export const socials: SocialLink[] = [
     href: buildWhatsAppLink(),
   },
   {
-    kind: "facebook",
-    label: "Facebook",
-    handle: "[PENDIENTE: nombre de la página]",
-    href: "",
+    kind: "instagram",
+    label: "Instagram",
+    handle: "@el_bazar_de_lizzy_",
+    href: "https://www.instagram.com/el_bazar_de_lizzy_/",
   },
   {
     kind: "maps",

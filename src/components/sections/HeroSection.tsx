@@ -1,8 +1,9 @@
 import Image from "next/image";
 import { hero, site } from "@/lib/data/site";
+import { entregasLabel, entregasResumen } from "@/lib/data/schedule";
 import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { ButtonLink } from "@/components/ui/Button";
-import { MapPinIcon, WhatsAppIcon } from "@/components/ui/Icons";
+import { ClockIcon, MapPinIcon, WhatsAppIcon } from "@/components/ui/Icons";
 
 export function HeroSection() {
   return (
@@ -53,6 +54,12 @@ export function HeroSection() {
               {hero.secondaryLabel}
             </a>
           </div>
+          <p className="mt-6 flex items-center justify-center gap-2 text-lg text-brand-cocoaMuted lg:justify-start">
+            <ClockIcon className="h-5 w-5 shrink-0 text-brand-berryText" />
+            <span>
+              {entregasLabel} {entregasResumen()}
+            </span>
+          </p>
         </div>
       </div>
 

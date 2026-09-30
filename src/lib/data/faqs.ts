@@ -1,4 +1,5 @@
 import type { FAQ } from "@/types";
+import { entregasParaFaq } from "@/lib/data/schedule";
 
 // Preguntas reales que entregó el cliente. Las respuestas con [PENDIENTE] requieren su información.
 export const faqs: FAQ[] = [
@@ -22,6 +23,6 @@ export const faqs: FAQ[] = [
   },
   {
     question: "¿Dónde realizas entregas?",
-    answer: "[PENDIENTE: zonas de entrega, costo de envío y horarios]",
+    answer: `Hacemos entregas en puntos específicos. ${entregasParaFaq()}`,
   },
 ];

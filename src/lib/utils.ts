@@ -12,3 +12,8 @@ const mxn = new Intl.NumberFormat("es-MX", {
 export function formatMXN(value: number): string {
   return mxn.format(value);
 }
+
+/** "jueves y sábados" → "Jueves y sábados" */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
