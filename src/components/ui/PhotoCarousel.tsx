@@ -10,9 +10,9 @@ const arrow =
   "absolute top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-brand-bg text-brand-berryText shadow-plate ring-2 ring-brand-blush " +
   "transition-opacity duration-200 hover:bg-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa sm:grid";
 
-/** Tira de fotos con scroll horizontal y snap. Cada foto conserva su proporción (no se recorta). */
+/** Tira de fotos cuadradas del mismo tamaño, con scroll horizontal y snap (se recortan al centro). */
 export function PhotoCarousel({ fotos, label }: { fotos: FotoProducto[]; label: string }) {
-  const { ref, canPrev, canNext, prev, next } = useCarousel<HTMLUListElement>();
+  const { ref, canPrev, canNext, thumb, prev, next } = useCarousel<HTMLUListElement>();
 
   return (
     <div className="relative">
@@ -27,19 +27,29 @@ export function PhotoCarousel({ fotos, label }: { fotos: FotoProducto[]; label: 
         )}
       >
         {fotos.map((foto, i) => (
-          <li key={foto.src} className="h-[340px] shrink-0 snap-start sm:h-[420px]">
+          <li
+            key={foto.src}
+            className="relative aspect-square w-[260px] shrink-0 snap-start overflow-hidden rounded-blob sm:w-[340px]"
+          >
             <Image
               src={foto.src}
               alt={foto.alt}
-              width={foto.width}
-              height={foto.height}
-              sizes="(min-width: 640px) 420px, 340px"
+              fill
+              sizes="(min-width: 640px) 340px, 260px"
               priority={i === 0}
-              className="h-full w-auto rounded-blob"
+              className="object-cover"
             />
           </li>
         ))}
       </ul>
+
+            {/* Barra de avance (solo móvil): indica que se desliza y en qué parte vas */}
+      <div aria-hidden="true" className="mt-4 h-1.5 overflow-hidden rounded-full bg-brand-blush/50 sm:hidden">
+        <div
+          className="h-full rounded-full bg-brand-berry"
+          style={{ width: `${thumb.width}%`, marginLeft: `${thumb.left}%` }}
+        />
+      </div>
 
       <button
         type="button"
