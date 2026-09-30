@@ -17,7 +17,7 @@ export const testimonios: Testimonio[] = [
     author: "Ana P.",
     detail: "Paquete de 12 piezas y 3 rollos",
     foto: {
-      src: "/productos/reseña-3.jpg",
+      src: "/productos/reseña-3.webp",
       alt: "Tazón visto desde arriba con dumplings, gyozas, rollitos primavera y salsa",
       width: 1000, 
       height: 1000,
@@ -30,7 +30,7 @@ export const testimonios: Testimonio[] = [
     author: "Luis M.",
     detail: "Rollitos primavera y gyozas",
     foto: {
-      src: "/productos/reseña-2.jpg",
+      src: "/productos/reseña-2.webp",
       alt: "Tazón cerrado con etiqueta de Oh My Dimsum!, dumplings, rollitos y salsa",
       width: 927,
       height: 1000,
@@ -43,7 +43,7 @@ export const testimonios: Testimonio[] = [
     author: "Fernanda R.",
     detail: "Varios platos para compartir",
     foto: {
-      src: "/productos/reseña-1.jpg",
+      src: "/productos/reseña-1.webp",
       alt: "Varios pedidos en tazones de cartón con la etiqueta de Oh My Dimsum!",
       width: 975,
       height: 1000,
