@@ -3,7 +3,6 @@ import {
   buildWhatsAppLink,
   formatPhone,
   getWhatsAppNumber,
-  isPlaceholderNumber,
 } from "@/lib/services/whatsappLink";
 
 // Canales elegidos por el cliente: WhatsApp, Facebook y Google Maps.
@@ -12,9 +11,7 @@ export const socials: SocialLink[] = [
   {
     kind: "whatsapp",
     label: "WhatsApp",
-    handle: isPlaceholderNumber()
-      ? "[PENDIENTE: configurar NEXT_PUBLIC_WHATSAPP_NUMBER]"
-      : formatPhone(getWhatsAppNumber()),
+    handle: formatPhone(getWhatsAppNumber()),
     href: buildWhatsAppLink(),
   },
   {
@@ -25,7 +22,7 @@ export const socials: SocialLink[] = [
   },
   {
     kind: "maps",
-    label: "Google Maps",
+    label: "Ubicación",
     handle: "Zacatecas, Zac.",
     href: "",
   },

@@ -11,9 +11,8 @@ export const site: SiteConfig = {
   city: "Zacatecas, Zac.",
   description:
     "Dumplings, gyozas y rollitos primavera hechos de manera artesanal y al momento en Zacatecas. Arma tu pedido y envíalo por WhatsApp.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://oh-my-dimsum.vercel.app",
-  // El cliente pidió la sección con ejemplos; los testimonios reales siguen pendientes.
-  // Antes de publicar: dejar en true SOLO con testimonios reales aprobados (A7), o poner false.
+    url: "https://oh-my-dimsum.vercel.app",
+  whatsappNumber: "524922007299",
   showTestimonials: true,
 };
 

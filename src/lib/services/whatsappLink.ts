@@ -1,15 +1,14 @@
 import type { OrderLine } from "@/types";
 import { formatMXN } from "@/lib/utils";
-
-const PLACEHOLDER_NUMBER = "520000000000";
+import { site } from "../data/site";
 
 /** Número en formato internacional sin "+" (ej. 524921234567). */
 export function getWhatsAppNumber(): string {
-  return (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? PLACEHOLDER_NUMBER).replace(/\D/g, "");
+  return site.whatsappNumber.replace(/\D/g, "");
 }
 
 export function isPlaceholderNumber(): boolean {
-  return getWhatsAppNumber() === PLACEHOLDER_NUMBER;
+  return getWhatsAppNumber() === site.whatsappNumber;
 }
 
 /** 524922007299 → 492 200 72 99 */

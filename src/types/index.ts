@@ -5,7 +5,7 @@ export interface SiteConfig {
   city: string;
   description: string;
   url: string;
-  /** Mostrar la sección de testimonios (solo con testimonios reales aprobados, ver A7). */
+  whatsappNumber: string;
   showTestimonials: boolean;
 }
 
