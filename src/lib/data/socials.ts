@@ -19,7 +19,7 @@ export const socials: SocialLink[] = [
   {
     kind: "maps",
     label: "Ubicación",
-    handle: "Zacatecas, Zac.",
+    handle: "Col. Rinconada de la Isabelica, Zacatecas, Zac.",
     href: "",
   },
 ];

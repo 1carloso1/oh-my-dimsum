@@ -4,15 +4,20 @@ import { capitalize } from "@/lib/utils";
 // Puntos y horarios de entrega. Para agregar otro punto u horario, sumar una entrada al arreglo:
 // se actualizan solos el Hero, Contacto y la respuesta de la FAQ.
 // PENDIENTE: confirmar con el cliente si ambos puntos aplican los dos días.
+// Entregas: horario + puntos agrupados por ciudad. Para agregar otra ciudad, punto u horario,
+// editar este arreglo: se actualizan solos el Hero, Contacto y la respuesta de la FAQ.
 export const entregas: Entrega[] = [
   {
     days: "jueves y sábados",
-    hours: "2 a 5 pm",
-    places: ["Office Depot", "Sam's Club"],
+    hours: "3 a 5 pm",
+    zones: [
+      { city: "Guadalupe, Zac.", places: ["Office Depot", "Sam's Club"] },
+      { city: "Zacatecas, Zac.", places: ["OXXO de la Isabelica"] },
+    ],
   },
 ];
 
-export const entregasLabel = "Entregas";
+export const entregasLabel = "Entregas solo sobre pedido";
 
 const lista = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
 
@@ -26,9 +31,13 @@ export function entregasResumen(): string {
   return entregas.map((e) => `${e.days}, ${e.hours}`).join(" · ");
 }
 
-/** Respuesta para la FAQ "¿Dónde realizas entregas?". */
+/** Respuesta para la FAQ "¿Dónde realizas entregas?" (usa saltos de línea; el Accordion los respeta). */
 export function entregasParaFaq(): string {
   return entregas
-    .map((e) => `${capitalize(e.days)}, de ${e.hours}, en ${formatPlaces(e.places)}.`)
-    .join(" ");
+    .map((e) => {
+      const horario = `${capitalize(e.days)}, de ${e.hours}.`;
+      const zonas = e.zones.map((z) => `${z.city}: ${formatPlaces(z.places)}.`).join("\n");
+      return `${horario}\n${zonas}`;
+    })
+    .join("\n\n");
 }

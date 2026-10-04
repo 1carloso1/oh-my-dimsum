@@ -57,8 +57,8 @@ export const galeria: FotoProducto[] = [
     height: 1000,
   },
   {
-    src: "/productos/producto-2.webp",
-    alt: "Varios pedidos en tazones de cartón con la etiqueta de Oh My Dimsum!",
+    src: "/productos/reseña-1.webp",
+    alt: "Pedido visto desde cerca!",
     width: 975,
     height: 1000,
   },

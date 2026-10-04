@@ -10,7 +10,7 @@ export const faqs: FAQ[] = [
   },
   {
     question: "¿De qué están rellenos?",
-    answer: "[PENDIENTE: rellenos disponibles de dumplings, gyozas y rollitos]",
+    answer: "Contamos con 2 tipos de relleno: \n1. Rica carne de trozo de cerdo con verduras, sazonada con la salsa especial de la casa.\n 2. Ricas verduras sazonadas con la salsa especial de la casa.",
   },
   {
     question: "¿Qué tienen de diferente?",
@@ -19,10 +19,10 @@ export const faqs: FAQ[] = [
   },
   {
     question: "¿Dónde te ubicas?",
-    answer: "Estamos en Zacatecas, Zacatecas. [PENDIENTE: dirección o punto de entrega/recolección]",
+    answer: "Estamos ubicados en Col. Rinconada de la Isabelica, Zacatecas, Zac. para colectas personales.",
   },
   {
     question: "¿Dónde realizas entregas?",
-    answer: `Hacemos entregas en puntos específicos. ${entregasParaFaq()}`,
+        answer: `Hacemos entregas en puntos específicos.\n${entregasParaFaq()}`,
   },
 ];

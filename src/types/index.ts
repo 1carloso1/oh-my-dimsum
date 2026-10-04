@@ -41,13 +41,20 @@ export interface FotoProducto {
   height: number;
 }
 
-/** Punto y horario de entrega. Para agregar más, sumar otra entrada en lib/data/schedule.ts. */
+/** Puntos de entrega de una ciudad. */
+export interface ZonaEntrega {
+  /** Ej. "Guadalupe, Zac." */
+  city: string;
+  places: string[];
+}
+
+/** Horario de entrega y las ciudades/puntos donde aplica. Para agregar más, sumar otra entrada en lib/data/schedule.ts. */
 export interface Entrega {
   /** En minúsculas, ej. "jueves y sábados". */
   days: string;
-  /** Ej. "2 a 5 pm". */
+  /** Ej. "3 a 5 pm". */
   hours: string;
-  places: string[];
+  zones: ZonaEntrega[];
 }
 
 export interface MenuItem {

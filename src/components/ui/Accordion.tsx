@@ -45,7 +45,7 @@ export function Accordion({ items }: { items: FAQ[] }) {
               )}
             >
               <div className="overflow-hidden">
-                <p className="pb-5 text-lg leading-relaxed text-brand-cocoaMuted">{faq.answer}</p>
+                <p className="whitespace-pre-line pb-5 text-lg leading-relaxed text-brand-cocoaMuted">{faq.answer}</p>
               </div>
             </div>
           </div>

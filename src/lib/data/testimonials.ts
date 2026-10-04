@@ -43,7 +43,7 @@ export const testimonios: Testimonio[] = [
     author: "Fernanda R.",
     detail: "Varios platos para compartir",
     foto: {
-      src: "/productos/reseña-1.webp",
+      src: "/productos/producto-2.webp",
       alt: "Tazon visto desde cerca",
       width: 975,
       height: 1000,
