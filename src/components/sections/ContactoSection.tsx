@@ -50,7 +50,14 @@ export function ContactoSection() {
                   <span className="block font-display text-xl font-bold text-brand-berryText">
                     {capitalize(e.days)}, {e.hours}
                   </span>
-                  <span className="block text-lg text-brand-cocoaMuted">{formatPlaces(e.places)}</span>
+                  <dl className="mt-2 space-y-2">
+                    {e.zones.map((z) => (
+                      <div key={z.city}>
+                        <dt className="font-display text-base font-bold text-brand-cocoa">{z.city}</dt>
+                        <dd className="text-lg text-brand-cocoaMuted">{formatPlaces(z.places)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </li>
               ))}
             </ul>
