@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { navLinks, site } from "@/lib/data/site";
-import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
+import { OrderButton } from "./OrderButton";
 import { MobileMenu } from "./MobileMenu";
 
 export function Navbar() {
@@ -26,14 +26,7 @@ export function Navbar() {
         </ul>
 
                 <div className="flex items-center gap-1.5">
-          <a
-            href={buildWhatsAppLink()}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full bg-brand-berry px-3.5 py-2 font-display text-base font-semibold text-white transition-colors duration-200 hover:bg-brand-berryHover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
-          >
-            Pedir
-          </a>
+          <OrderButton />
           <MobileMenu links={navLinks} />
         </div>
       </nav>

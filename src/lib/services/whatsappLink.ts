@@ -22,9 +22,10 @@ export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido"): s
   return `https://wa.me/${getWhatsAppNumber()}?text=${encodeURIComponent(message)}`;
 }
 
-export function buildOrderMessage(lines: OrderLine[], total: number): string {
+export function buildOrderMessage(lines: OrderLine[], total: number, note = ""): string {
   const detail = lines
     .map(({ item, quantity }) => `• ${quantity} × ${item.name} — ${formatMXN(item.price * quantity)}`)
     .join("\n");
-  return `¡Hola! Quiero hacer este pedido\n\n${detail}\n\nTotal: ${formatMXN(total)}`;
+  const extra = note.trim() ? `\n\nNota: ${note.trim()}` : "";
+  return `¡Hola! Quiero hacer este pedido\n\n${detail}\n\nTotal: ${formatMXN(total)}${extra}`;
 }

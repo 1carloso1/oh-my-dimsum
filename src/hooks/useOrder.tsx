@@ -9,15 +9,27 @@ interface OrderContextValue {
   totalPrice: number;
   quantityOf: (id: string) => number;
   add: (item: MenuItem) => void;
+  /** Quita una unidad (si queda en 0, la línea desaparece). */
   remove: (item: MenuItem) => void;
+  /** Quita la línea completa, sin importar la cantidad. */
+  removeLine: (item: MenuItem) => void;
   clear: () => void;
+  /** Nota libre que se agrega al mensaje (punto de entrega, comentarios…). */
+  note: string;
+  setNote: (value: string) => void;
+  /** Ventana emergente con el resumen del pedido. */
+  isOpen: boolean;
+  open: () => void;
+  close: () => void;
 }
 
 const OrderContext = createContext<OrderContextValue | null>(null);
 
-/** Pedido en memoria (sin backend): se arma en la página y se envía como mensaje de WhatsApp. */
+/** Pedido en memoria (sin backend): se arma en la página, se revisa en el resumen y se envía por WhatsApp. */
 export function OrderProvider({ children }: { children: ReactNode }) {
   const [quantities, setQuantities] = useState<Record<string, { item: MenuItem; quantity: number }>>({});
+  const [note, setNote] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
 
   const add = useCallback((item: MenuItem) => {
     setQuantities((prev) => ({
@@ -38,7 +50,21 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const clear = useCallback(() => setQuantities({}), []);
+  const removeLine = useCallback((item: MenuItem) => {
+    setQuantities((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+  }, []);
+
+  const clear = useCallback(() => {
+    setQuantities({});
+    setNote("");
+  }, []);
+
+  const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
 
   const value = useMemo<OrderContextValue>(() => {
     const lines = Object.values(quantities);
@@ -49,9 +75,15 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       quantityOf: (id) => quantities[id]?.quantity ?? 0,
       add,
       remove,
+      removeLine,
       clear,
+      note,
+      setNote,
+      isOpen,
+      open,
+      close,
     };
-  }, [quantities, add, remove, clear]);
+  }, [quantities, note, isOpen, add, remove, removeLine, clear, open, close]);
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;
 }
