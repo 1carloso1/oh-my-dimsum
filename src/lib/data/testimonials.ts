@@ -27,7 +27,7 @@ export const testimonios: Testimonio[] = [
   {
     quote:
       "El sabor de las gyozas y dumplings explotan en tu boca y se nota que todo lo preparan al momento. Mi entrega fue en Sam's Club y todo llegó en su punto.",
-    author: "Luis M.",
+    author: "Erick",
     detail: "Dumplings y gyozas",
     foto: {
       src: "/productos/reseña-2.webp",
