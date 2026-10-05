@@ -23,7 +23,7 @@ export const entregaOtra: { label: string; detail: string } | null = {
   detail: "con costo extra",
 };
 
-export const entregasLabel = "Entregas solo sobre pedido";
+export const entregasLabel = "Entregas sobre pedido";
 
 const lista = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
 
