@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { SocialKind } from "@/types";
 import { mapsEmbedUrl, socials } from "@/lib/data/socials";
 import { site } from "@/lib/data/site";
-import { entregas, entregasLabel, formatPlaces } from "@/lib/data/schedule";
+import { entregaOtra, entregas, entregasLabel, formatPlaces } from "@/lib/data/schedule";
 import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { capitalize } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/Button";
@@ -61,6 +61,12 @@ export function ContactoSection() {
                 </li>
               ))}
             </ul>
+            {entregaOtra && (
+              <p className="mt-3 text-lg text-brand-cocoaMuted">
+                <span className="font-display text-base font-bold text-brand-cocoa">{entregaOtra.label}: </span>
+                {entregaOtra.detail}
+              </p>
+            )}
           </div>
 
           <ul className="space-y-5">

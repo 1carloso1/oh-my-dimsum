@@ -13,8 +13,8 @@ export const ejemploLabel = "Ejemplo";
 export const testimonios: Testimonio[] = [
   {
     quote:
-      "Las gyozas llegaron doraditas y los dumplings bien jugosos. La salsa les queda perfecta, ya estoy pensando en mi siguiente pedido.",
-    author: "Ana P.",
+      "Muy ricos. Le pusimos salsa de soya y le dio muy buen sabor. Gracias!!",
+    author: "Carlos O.",
     detail: "Paquete de 12 piezas y 3 rollos",
     foto: {
       src: "/productos/reseña-3.webp",

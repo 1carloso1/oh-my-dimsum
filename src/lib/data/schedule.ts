@@ -17,6 +17,12 @@ export const entregas: Entrega[] = [
   },
 ];
 
+/** Opción fuera de los puntos fijos (sin día ni horario propio). Poner null para ocultarla. */
+export const entregaOtra: { label: string; detail: string } | null = {
+  label: "Otra ubicación",
+  detail: "con costo extra",
+};
+
 export const entregasLabel = "Entregas solo sobre pedido";
 
 const lista = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
@@ -33,11 +39,12 @@ export function entregasResumen(): string {
 
 /** Respuesta para la FAQ "¿Dónde realizas entregas?" (usa saltos de línea; el Accordion los respeta). */
 export function entregasParaFaq(): string {
-  return entregas
+  const fijos = entregas
     .map((e) => {
       const horario = `${capitalize(e.days)}, de ${e.hours}.`;
       const zonas = e.zones.map((z) => `${z.city}: ${formatPlaces(z.places)}.`).join("\n");
       return `${horario}\n${zonas}`;
     })
     .join("\n\n");
+  return entregaOtra ? `${fijos}\n${entregaOtra.label}: ${entregaOtra.detail}.` : fijos;
 }
