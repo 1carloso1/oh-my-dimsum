@@ -23,7 +23,7 @@ export const entregaOtra: { label: string; detail: string } | null = {
   detail: "con costo extra",
 };
 
-export const entregasLabel = "Entregas sobre pedido";
+export const entregasLabel = "Entregas solo sobre pedido";
 
 const lista = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
 
@@ -32,9 +32,9 @@ export function formatPlaces(places: string[]): string {
   return lista.format(places);
 }
 
-/** "jueves y sábados, 2 a 5 pm" (varias entradas se unen con " · "). */
-export function entregasResumen(): string {
-  return entregas.map((e) => `${e.days}, ${e.hours}`).join(" · ");
+/** Un texto por horario: "jueves y sábados, 3 a 5 pm". El horario no se parte al saltar de línea. */
+export function entregasResumenLista(): string[] {
+  return entregas.map((e) => `${e.days}, ${e.hours.replace(/ /g, "\u00A0")}`);
 }
 
 /** Respuesta para la FAQ "¿Dónde realizas entregas?" (usa saltos de línea; el Accordion los respeta). */
