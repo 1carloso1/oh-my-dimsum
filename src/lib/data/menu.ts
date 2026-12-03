@@ -37,9 +37,9 @@ export const menu: MenuCategory[] = [
     title: "Paquetes de arroz",
     tone: "cream",
     items: [
-      { id: "pq-6a", name: "6 gyozas/dumplings y 1 porción de arroz", price: 140 },
-      { id: "pq-8", name: "8 gyozas/dumplings y 1 porción de arroz", price: 190 },
-      { id: "pq-12", name: "12 gyozas/dumplings y 2 porciones de arroz", price: 265 },
+      { id: "pa-6a", name: "6 gyozas/dumplings y 1 porción de arroz", price: 140 },
+      { id: "pa-8", name: "8 gyozas/dumplings y 1 porción de arroz", price: 190 },
+      { id: "pa-12", name: "12 gyozas/dumplings y 2 porciones de arroz", price: 265 },
     ],
   },
     {
