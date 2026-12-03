@@ -3,7 +3,8 @@ import { site } from "@/lib/data/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/" },
+    // El acceso y las rutas privadas no deben aparecer en buscadores (lib/auth/routes.ts).
+    rules: { userAgent: "*", allow: "/", disallow: ["/login", "/panel", "/caja", "/cocina"] },
     sitemap: `${site.url}/sitemap.xml`,
   };
 }
