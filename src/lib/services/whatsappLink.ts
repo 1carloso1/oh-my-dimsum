@@ -7,10 +7,6 @@ export function getWhatsAppNumber(): string {
   return site.whatsappNumber.replace(/\D/g, "");
 }
 
-export function isPlaceholderNumber(): boolean {
-  return getWhatsAppNumber() === site.whatsappNumber;
-}
-
 /** 524922007299 → 492 200 72 99 */
 export function formatPhone(international: string): string {
   const local = international.startsWith("52") ? international.slice(2) : international;

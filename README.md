@@ -6,17 +6,30 @@ Landing de pedidos para Oh My Dimsum! (Zacatecas). Paquete **Esencial**: sin bac
 
 ```bash
 npm install
-cp .env.example .env.local   # poner el número real de WhatsApp
 npm run dev
 ```
 
-Antes de entregar: `npm run typecheck` y `npm run build`.
+El número de WhatsApp, el nombre y la URL del sitio se editan en `src/lib/data/site.ts`. No se usan variables de entorno.
+
+## Comandos
+
+| Comando | Para qué |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run typecheck` | Revisa tipos de TypeScript |
+| `npm test` | Pruebas (menú, mensaje de WhatsApp y pedido) |
+| `npm run build` | Compilación de producción |
+| `npm run optimize:images -- --dry` | Simula cuánto bajaría el peso de las imágenes de `public/` (sin el `--dry` las reemplaza) |
+
+Antes de subir cambios: `npm run typecheck`, `npm test` y `npm run build`.
 
 ## Dónde se edita cada cosa
 
 - Paleta y fuentes: `tailwind.config.ts` (única fuente de verdad) y `src/app/layout.tsx`.
 - Contenido del cliente: `src/lib/data/` (site, products, menu, process, testimonials, faqs, socials).
-- Mensaje de WhatsApp y pedido: `src/lib/services/whatsappLink.ts`.
+- Mensaje de WhatsApp y pedido: `src/lib/services/whatsappLink.ts`; estado del pedido en `src/hooks/useOrder.tsx`.
+- Menú: `src/lib/data/menu.ts`. Cada producto necesita un `id` único (minúsculas, números y guiones); `npm test` lo verifica.
+- Imágenes nuevas: agregarlas a `public/` y correr `npm run optimize:images`.
 
 ## Pendientes
 
@@ -26,7 +39,7 @@ Todo texto faltante está marcado como `[PENDIENTE: …]`:
 grep -rn "PENDIENTE" src/lib/data
 ```
 
-- `NEXT_PUBLIC_WHATSAPP_NUMBER` en Vercel (el valor se incrusta al hacer build).
+- Confirmar el número de WhatsApp en `site.whatsappNumber` (`src/lib/data/site.ts`).
 - Testimonios: reemplazar por reales aprobados o `site.showTestimonials = false`.
 - Fotos de producto: agregar en `public/productos/` y el campo `image` en `products.ts`.
 - Mapa: `mapsEmbedUrl` y `href` de Maps en `socials.ts`.

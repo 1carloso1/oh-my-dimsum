@@ -23,7 +23,7 @@ export const menu: MenuCategory[] = [
     ],
   },
   {
-    id: "paquetes rollitos",
+    id: "paquetes-rollitos",
     title: "Paquetes de rollitos primavera",
     tone: "cream",
     items: [
@@ -33,11 +33,11 @@ export const menu: MenuCategory[] = [
     ],
   },
     {
-    id: "paquetes arroz",
+    id: "paquetes-arroz",
     title: "Paquetes de arroz",
     tone: "cream",
     items: [
-      { id: "pa-6a", name: "6 gyozas/dumplings y 1 porción de arroz", price: 140 },
+      { id: "pa-6", name: "6 gyozas/dumplings y 1 porción de arroz", price: 140 },
       { id: "pa-8", name: "8 gyozas/dumplings y 1 porción de arroz", price: 190 },
       { id: "pa-12", name: "12 gyozas/dumplings y 2 porciones de arroz", price: 265 },
     ],
