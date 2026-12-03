@@ -17,7 +17,7 @@ El número de WhatsApp, el nombre y la URL del sitio se editan en `src/lib/data/
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo |
 | `npm run typecheck` | Revisa tipos de TypeScript |
-| `npm test` | Pruebas (menú, entregas, pedido, mensaje de WhatsApp y acceso) |
+| `npm test` | Pruebas (menú, entregas, pedido, mensaje de WhatsApp, acceso y reglas de la base de datos) |
 | `npm run build` | Compilación de producción |
 | `npm run optimize:images -- --dry` | Simula cuánto bajaría el peso de las imágenes de `public/` (sin el `--dry` las reemplaza) |
 
@@ -37,6 +37,24 @@ El sitio público funciona sin Supabase. El acceso (`/login`, y las rutas privad
 Dónde está cada cosa: rutas privadas en `src/lib/auth/routes.ts` (y su `matcher` en `src/proxy.ts`), clientes de Supabase en `src/lib/supabase/`, pantalla en `src/app/login/`.
 
 **Pausa por inactividad:** en el plan gratuito, Supabase pausa el proyecto tras ~7 días con poca actividad. Se reactiva con *Resume project* en el panel de Supabase (los datos se conservan); hasta entonces el login no funciona.
+
+## Base de datos de pedidos (Supabase)
+
+El SQL vive en `supabase/migrations/`. Para crear las tablas: Supabase → **SQL Editor** → pegar el contenido de `20261203120000_pedidos.sql` → **Run**. Después, una sola vez, dar de alta quién podrá ver los pedidos:
+
+```sql
+insert into public.staff (email) values ('tu-correo@ejemplo.com');
+```
+
+Qué crea: `orders` y `order_items` (pedidos y sus productos, con el precio y reparto del momento), `order_counters` (folio que se reinicia cada día), `item_availability` ("agotado hoy"), `staff` (correos con acceso) y la función `create_order`.
+
+Reglas de acceso (probadas en `src/lib/db/pedidos.migration.test.ts`, con un Postgres en memoria que no toca tu Supabase):
+- Sin sesión no se lee ni se escribe ningún pedido.
+- Los pedidos solo los crea el **servidor** de la página con la llave de servicio (`create_order` calcula el total); nadie puede crearlos ni cambiar totales desde el navegador.
+- El personal (`staff`) ve los pedidos y solo cambia estado, pago, efectivo recibido y nota. Para cancelar se usa el estado `cancelada`; no se borra nada.
+- "Agotado hoy" lo lee cualquiera y solo lo cambia el personal.
+
+La **llave de servicio** (`secret` / `service_role`) se usará en la Fase 3b, solo como variable del servidor (sin `NEXT_PUBLIC_`). Nunca en el navegador ni en el repositorio.
 
 ## Dónde se edita cada cosa
 

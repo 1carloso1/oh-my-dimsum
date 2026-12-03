@@ -6,4 +6,4 @@ export function getSupabaseEnv(): { url: string; key: string } | null {
 }
 
 export const supabaseMissingMessage =
-  "Falta configurar Supabase: agrega NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ver README).";
+  "Falta configurar Supabase: agrega NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY";
