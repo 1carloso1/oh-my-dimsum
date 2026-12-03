@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OrderLine } from "@/types";
+import type { OrderMessageInfo } from "@/lib/orderDetails";
 import { formatMXN } from "@/lib/utils";
 import { buildOrderMessage, buildWhatsAppLink, formatPhone, getWhatsAppNumber } from "./whatsappLink";
 
@@ -42,7 +43,7 @@ describe("buildOrderMessage", () => {
     const msg = buildOrderMessage(lines, 260);
     expect(msg).toContain(`• 2 × Plato de 6 piezas (3 dumplings y 3 gyozas) — ${formatMXN(250)}`);
     expect(msg).toContain(`• 1 × Porción extra de salsa — ${formatMXN(10)}`);
-    expect(msg).toContain(`Total: ${formatMXN(260)}`);
+    expect(msg).toContain(`*Total:* ${formatMXN(260)}`);
   });
 
   it("un producto sin reparto no lleva paréntesis", () => {
@@ -50,8 +51,33 @@ describe("buildOrderMessage", () => {
     expect(buildOrderMessage(lines, 260)).not.toContain("salsa (");
   });
 
+  const info: OrderMessageInfo = {
+    name: "Ana",
+    delivery: "Jueves 10 dic, 3 a 5 pm",
+    place: "Sam's Club (Guadalupe, Zac.)",
+    payment: "Efectivo",
+    note: "",
+    extraCost: false,
+  };
+
+  it("con datos de entrega, los pone ordenados antes del pedido", () => {
+    const msg = buildOrderMessage(lines, 260, info);
+    expect(msg).toContain("*Nombre:* Ana");
+    expect(msg).toContain("*Entrega:* Jueves 10 dic, 3 a 5 pm");
+    expect(msg).toContain("*Lugar:* Sam's Club (Guadalupe, Zac.)");
+    expect(msg).toContain("*Pago:* Efectivo");
+    expect(msg.indexOf("*Nombre:*")).toBeLessThan(msg.indexOf("*Pedido:*"));
+    expect(msg).not.toContain("costo extra");
+    expect(msg).not.toContain("Nota:");
+  });
+
   it("agrega la nota solo si tiene texto", () => {
-    expect(buildOrderMessage(lines, 260, "   ")).not.toContain("Nota:");
-    expect(buildOrderMessage(lines, 260, "  Sin picante ")).toContain("Nota: Sin picante");
+    expect(buildOrderMessage(lines, 260, { ...info, note: "" })).not.toContain("Nota:");
+    expect(buildOrderMessage(lines, 260, { ...info, note: "Sin picante" })).toContain("Nota: Sin picante");
+  });
+
+  it("en otra ubicación avisa que el total no incluye el costo extra", () => {
+    const msg = buildOrderMessage(lines, 260, { ...info, extraCost: true });
+    expect(msg).toContain("más el costo extra de entrega, por confirmar");
   });
 });

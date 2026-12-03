@@ -1,6 +1,7 @@
 import type { OrderLine } from "@/types";
 import { formatMXN } from "@/lib/utils";
 import { describeSplit } from "@/lib/orderLines";
+import type { OrderMessageInfo } from "@/lib/orderDetails";
 import { site } from "../data/site";
 
 /** Número en formato internacional sin "+" (ej. 524921234567). */
@@ -19,13 +20,21 @@ export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido"): s
   return `https://wa.me/${getWhatsAppNumber()}?text=${encodeURIComponent(message)}`;
 }
 
-export function buildOrderMessage(lines: OrderLine[], total: number, note = ""): string {
+/**
+ * Mensaje del pedido. Con `info` (nombre, entrega, punto, pago) sale ordenado por secciones;
+ * sin `info` solo lleva los productos y el total.
+ */
+export function buildOrderMessage(lines: OrderLine[], total: number, info?: OrderMessageInfo): string {
   const detail = lines
     .map(({ item, quantity, split }) => {
-      const detail = split ? ` (${describeSplit(split)})` : "";
-      return `• ${quantity} × ${item.name}${detail} — ${formatMXN(item.price * quantity)}`;
+      const pieces = split ? ` (${describeSplit(split)})` : "";
+      return `• ${quantity} × ${item.name}${pieces} — ${formatMXN(item.price * quantity)}`;
     })
     .join("\n");
-  const extra = note.trim() ? `\n\nNota: ${note.trim()}` : "";
-  return `¡Hola! Quiero hacer este pedido\n\n${detail}\n\nTotal: ${formatMXN(total)}${extra}`;
+  const header = info
+    ? `\n\n*Nombre:* ${info.name}\n*Entrega:* ${info.delivery}\n*Lugar:* ${info.place}\n*Pago:* ${info.payment}`
+    : "";
+  const totalLine = `*Total:* ${formatMXN(total)}${info?.extraCost ? " (más el costo extra de entrega, por confirmar)" : ""}`;
+  const note = info?.note ? `\n\nNota: ${info.note}` : "";
+  return `¡Hola! Quiero hacer este pedido${header}\n\n*Pedido:*\n${detail}\n\n${totalLine}${note}`;
 }

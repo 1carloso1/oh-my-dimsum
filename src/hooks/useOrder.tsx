@@ -1,8 +1,22 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { MenuItem, OrderLine, PieceSplit } from "@/types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { MenuItem, OrderDetails, OrderLine, PieceSplit } from "@/types";
+import { menu } from "@/lib/data/menu";
+import { emptyDetails } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
+import {
+  LAST_ORDER_KEY,
+  ORDER_KEY,
+  parseStored,
+  readStorage,
+  restoreLines,
+  toStored,
+  writeStorage,
+  type StoredOrder,
+} from "@/lib/orderStorage";
+
+const menuItems = menu.flatMap((c) => c.items);
 
 interface OrderContextValue {
   lines: OrderLine[];
@@ -22,9 +36,16 @@ interface OrderContextValue {
   /** Quita la línea completa, sin importar la cantidad. */
   removeLine: (key: string) => void;
   clear: () => void;
-  /** Nota libre que se agrega al mensaje (punto de entrega, comentarios…). */
-  note: string;
-  setNote: (value: string) => void;
+  /** Nombre, día, punto de entrega, forma de pago y nota. */
+  details: OrderDetails;
+  /** Actualiza solo los campos indicados. */
+  setDetails: (patch: Partial<OrderDetails>) => void;
+  /** Hay un pedido enviado antes que se puede repetir. */
+  hasLastOrder: boolean;
+  /** Guarda el pedido actual como "último pedido" (se llama al enviarlo por WhatsApp). */
+  rememberOrder: () => void;
+  /** Carga el último pedido enviado (sin el día de entrega ni la nota: esos se eligen de nuevo). */
+  repeatLastOrder: () => void;
   /** Ventana emergente con el resumen del pedido. */
   isOpen: boolean;
   open: () => void;
@@ -37,10 +58,17 @@ interface OrderContextValue {
 
 const OrderContext = createContext<OrderContextValue | null>(null);
 
-/** Pedido en memoria (sin backend): se arma en la página, se revisa en el resumen y se envía por WhatsApp. */
+/**
+ * Pedido sin backend: se arma en la página, se revisa en el resumen y se envía por WhatsApp.
+ * Se guarda en el navegador (localStorage) para que sobreviva a recargas; solo ids, cantidades y datos
+ * del cliente, los precios siempre salen del menú actual.
+ */
 export function OrderProvider({ children }: { children: ReactNode }) {
   const [byKey, setByKey] = useState<Record<string, OrderLine>>({});
-  const [note, setNote] = useState("");
+  const [details, setDetailsState] = useState<OrderDetails>(emptyDetails);
+  const [lastOrder, setLastOrder] = useState<StoredOrder | null>(null);
+  // No se guarda nada hasta haber leído lo guardado (si no, el primer render vacío lo borraría).
+  const [hydrated, setHydrated] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [builderItem, setBuilderItem] = useState<MenuItem | null>(null);
 
@@ -79,10 +107,48 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Recupera el pedido guardado al abrir la página (después de hidratar, para no desajustar el HTML del servidor).
+  useEffect(() => {
+    const saved = parseStored(readStorage(ORDER_KEY));
+    if (saved) {
+      const restored = restoreLines(saved.lines, menuItems);
+      setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
+      setDetailsState(saved.details);
+    }
+    setLastOrder(parseStored(readStorage(LAST_ORDER_KEY)));
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const lines = Object.values(byKey);
+    const empty = lines.length === 0 && JSON.stringify(details) === JSON.stringify(emptyDetails);
+    writeStorage(ORDER_KEY, empty ? null : JSON.stringify(toStored(lines, details)));
+  }, [byKey, details, hydrated]);
+
+  const setDetails = useCallback((patch: Partial<OrderDetails>) => {
+    setDetailsState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  // Vaciar quita los productos y la nota; el nombre, el punto y el pago se quedan para el siguiente pedido.
   const clear = useCallback(() => {
     setByKey({});
-    setNote("");
+    setDetailsState((prev) => ({ ...prev, note: "" }));
   }, []);
+
+  const rememberOrder = useCallback(() => {
+    const snapshot = toStored(Object.values(byKey), details);
+    setLastOrder(snapshot);
+    writeStorage(LAST_ORDER_KEY, JSON.stringify(snapshot));
+  }, [byKey, details]);
+
+  const repeatLastOrder = useCallback(() => {
+    if (!lastOrder) return;
+    const restored = restoreLines(lastOrder.lines, menuItems);
+    setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
+    // El día ya pasó y la nota era de aquel pedido: se eligen de nuevo.
+    setDetailsState({ ...lastOrder.details, dayKey: "", note: "" });
+  }, [lastOrder]);
 
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
@@ -101,8 +167,11 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       decrement,
       removeLine,
       clear,
-      note,
-      setNote,
+      details,
+      setDetails,
+      hasLastOrder: lastOrder !== null && restoreLines(lastOrder.lines, menuItems).length > 0,
+      rememberOrder,
+      repeatLastOrder,
       isOpen,
       open,
       close,
@@ -110,7 +179,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       openBuilder,
       closeBuilder,
     };
-  }, [byKey, note, isOpen, builderItem, add, increment, decrement, removeLine, clear, open, close, openBuilder, closeBuilder]);
+  }, [byKey, details, lastOrder, isOpen, builderItem, add, increment, decrement, removeLine, setDetails, clear, rememberOrder, repeatLastOrder, open, close, openBuilder, closeBuilder]);
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;
 }

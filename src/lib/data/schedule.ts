@@ -1,14 +1,31 @@
-import type { Entrega } from "@/types";
+import type { DeliveryPoint, Entrega } from "@/types";
 import { capitalize } from "@/lib/utils";
 
-// Puntos y horarios de entrega. Para agregar otro punto u horario, sumar una entrada al arreglo:
-// se actualizan solos el Hero, Contacto y la respuesta de la FAQ.
-// PENDIENTE: confirmar con el cliente si ambos puntos aplican los dos días.
-// Entregas: horario + puntos agrupados por ciudad. Para agregar otra ciudad, punto u horario,
-// editar este arreglo: se actualizan solos el Hero, Contacto y la respuesta de la FAQ.
-export const entregas: Entrega[] = [
+const lista = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
+
+/** [4, 6] → "jueves y sábados" (de lunes a domingo, en plural). */
+export function describeWeekdays(weekdays: number[]): string {
+  const names = [...new Set(weekdays)]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) // lunes primero
+    .map((d) => {
+      const name = new Intl.DateTimeFormat("es", { weekday: "long" }).format(new Date(2026, 0, 4 + d)); // 4 ene 2026 = domingo
+      return name.endsWith("s") ? name : `${name}s`;
+    });
+  return lista.format(names);
+}
+
+// ───────── PUNTOS Y HORARIOS DE ENTREGA ─────────
+// Este es el único lugar que hay que editar para cambiar dónde y cuándo se entrega. Todo lo demás se
+// actualiza solo: Hero, Contacto, respuesta de la FAQ y el selector de punto y día del pedido.
+//  - Otro punto en una ciudad existente: agregarlo a `places`.
+//  - Otra ciudad: agregar una zona (`city` + `places`).
+//  - Otro día o más días: cambiar `weekdays` (0 = domingo … 6 = sábado). El texto "jueves y sábados" se genera solo.
+//  - Puntos con días u horario distintos: agregar otro bloque al arreglo; en el pedido, cada punto ofrece
+//    solo los días de su bloque.
+// PENDIENTE: confirmar con el cliente si los tres puntos aplican los dos días.
+const horarios: Omit<Entrega, "days">[] = [
   {
-    days: "jueves y sábados",
+    weekdays: [4, 6],
     hours: "3 a 5 pm",
     zones: [
       { city: "Guadalupe, Zac.", places: ["Office Depot", "Sam's Club"] },
@@ -17,15 +34,41 @@ export const entregas: Entrega[] = [
   },
 ];
 
+export const entregas: Entrega[] = horarios.map((h) => ({ ...h, days: describeWeekdays(h.weekdays) }));
+
 /** Opción fuera de los puntos fijos (sin día ni horario propio). Poner null para ocultarla. */
 export const entregaOtra: { label: string; detail: string } | null = {
   label: "Otra ubicación",
-  detail: "con costo extra",
+  detail: "sujeto a disponibilidad y con costo extra",
 };
 
-export const entregasLabel = "Entregas solo sobre pedido";
+/** Id de la opción "otra ubicación" en el selector del pedido. */
+export const OTHER_POINT_ID = "otro";
 
-const lista = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
+/** Cuántos días antes se debe pedir: 1 = hasta el día anterior a la entrega (confirmado por el cliente). */
+export const entregaAnticipacionDias = 1;
+
+/** Cuántas fechas próximas se ofrecen por cada día de entrega: 1 = solo la más cercana (el próximo jueves y el próximo sábado). */
+export const entregaFechasPorDia = 1;
+
+/** "Guadalupe, Zac." + "Sam's Club" → "guadalupe-zac-sam-s-club" */
+function slug(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** Lista plana de puntos fijos para el selector del pedido (sale de `entregas`). */
+export const deliveryPoints: DeliveryPoint[] = entregas.flatMap((e) =>
+  e.zones.flatMap((z) =>
+    z.places.map((place) => ({ id: slug(`${z.city} ${place}`), label: place, city: z.city, weekdays: e.weekdays, hours: e.hours })),
+  ),
+);
+
+export const entregasLabel = "Entregas solo sobre pedido";
 
 /** ["Office Depot", "Sam's Club"] → "Office Depot y Sam's Club" */
 export function formatPlaces(places: string[]): string {

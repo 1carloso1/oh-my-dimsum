@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { MenuItem } from "@/types";
+import { LAST_ORDER_KEY, ORDER_KEY } from "@/lib/orderStorage";
 import { OrderProvider, useOrder } from "./useOrder";
 
 const plato: MenuItem = { id: "gd-6", name: "Plato de 6 piezas", price: 125, pieces: 6 };
@@ -11,6 +12,8 @@ const rollo: MenuItem = { id: "rp-3", name: "Rollo primavera (3 pzas.)", price: 
 // Mismo "tamaño" que otro paquete pero distinto id: antes del arreglo de ids compartían id y se mezclaban.
 const paqueteRollos: MenuItem = { id: "pq-8", name: "8 gyozas/dumplings y 2 rollos primavera", price: 240, pieces: 8 };
 const paqueteArroz: MenuItem = { id: "pa-8", name: "8 gyozas/dumplings y 1 porción de arroz", price: 190, pieces: 8 };
+
+beforeEach(() => window.localStorage.clear());
 
 function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => <OrderProvider>{children}</OrderProvider>;
@@ -129,15 +132,100 @@ describe("useOrder", () => {
     expect(result.current.totalPrice).toBe(240 + 190);
   });
 
-  it("clear vacía el pedido y la nota", () => {
+  it("clear vacía los productos y la nota, pero conserva nombre, punto y pago", () => {
     const { result } = setup();
     act(() => {
       result.current.add(rollo);
-      result.current.setNote("Sin picante");
+      result.current.setDetails({ name: "Ana", pointId: "otro", payment: "efectivo", note: "Sin picante" });
     });
     act(() => result.current.clear());
     expect(result.current.lines).toEqual([]);
-    expect(result.current.note).toBe("");
+    expect(result.current.details).toMatchObject({ name: "Ana", pointId: "otro", payment: "efectivo", note: "" });
+  });
+
+  it("setDetails cambia solo los campos indicados", () => {
+    const { result } = setup();
+    act(() => result.current.setDetails({ name: "Ana" }));
+    act(() => result.current.setDetails({ payment: "transferencia" }));
+    expect(result.current.details).toMatchObject({ name: "Ana", payment: "transferencia", note: "" });
+  });
+
+  describe("guardado en el navegador", () => {
+    it("guarda el pedido y lo recupera al volver a abrir la página", () => {
+      const first = setup();
+      act(() => {
+        first.result.current.add(plato, mitad);
+        first.result.current.add(rollo);
+        first.result.current.setDetails({ name: "Ana" });
+      });
+      first.unmount();
+
+      const second = setup();
+      expect(second.result.current.quantityOf("gd-6")).toBe(1);
+      expect(second.result.current.lines.find((l) => l.item.id === "gd-6")?.split).toEqual(mitad);
+      expect(second.result.current.quantityOf("rp-3")).toBe(1);
+      expect(second.result.current.details.name).toBe("Ana");
+    });
+
+    it("no guarda precios: al recuperar usa los del menú actual", () => {
+      const first = setup();
+      act(() => first.result.current.add(rollo));
+      const raw = window.localStorage.getItem(ORDER_KEY)!;
+      expect(raw).not.toContain("90");
+      window.localStorage.setItem(ORDER_KEY, raw.replace('"quantity":1', '"quantity":2'));
+      first.unmount();
+      expect(setup().result.current.totalPrice).toBe(2 * 90);
+    });
+
+    it("descarta lo guardado que ya no es válido y no se rompe con datos corruptos", () => {
+      window.localStorage.setItem(
+        ORDER_KEY,
+        JSON.stringify({
+          lines: [
+            { id: "producto-que-ya-no-existe", quantity: 1 },
+            { id: "gd-6", quantity: 1, split: { dumpling: 1, gyoza: 1 } },
+            { id: "rp-3", quantity: 2 },
+          ],
+          details: { name: "Ana", pointId: "lugar-inventado" },
+        }),
+      );
+      const { result } = setup();
+      expect(result.current.lines.map((l) => l.item.id)).toEqual(["rp-3"]);
+      expect(result.current.details.pointId).toBe("");
+
+      window.localStorage.setItem(ORDER_KEY, "{esto no es json");
+      expect(setup().result.current.lines).toEqual([]);
+    });
+
+    it("vaciar todo borra lo guardado", () => {
+      const { result } = setup();
+      act(() => result.current.add(rollo));
+      expect(window.localStorage.getItem(ORDER_KEY)).not.toBeNull();
+      act(() => result.current.removeLine("rp-3"));
+      expect(window.localStorage.getItem(ORDER_KEY)).toBeNull();
+    });
+
+    it("pedir de nuevo: carga el último pedido enviado sin el día ni la nota", () => {
+      const first = setup();
+      act(() => {
+        first.result.current.add(plato, mitad);
+        first.result.current.setDetails({ name: "Ana", dayKey: "2026-12-10", payment: "efectivo", note: "Sin picante" });
+      });
+      act(() => first.result.current.rememberOrder());
+      expect(window.localStorage.getItem(LAST_ORDER_KEY)).not.toBeNull();
+      act(() => first.result.current.clear());
+      first.unmount();
+
+      const second = setup();
+      expect(second.result.current.hasLastOrder).toBe(true);
+      act(() => second.result.current.repeatLastOrder());
+      expect(second.result.current.quantityOf("gd-6")).toBe(1);
+      expect(second.result.current.details).toMatchObject({ name: "Ana", payment: "efectivo", dayKey: "", note: "" });
+    });
+
+    it("sin pedido anterior no hay nada que repetir", () => {
+      expect(setup().result.current.hasLastOrder).toBe(false);
+    });
   });
 
   it("abre y cierra el resumen", () => {

@@ -9,7 +9,7 @@ export function Navbar() {
       <nav aria-label="Principal" className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8">
         <a href="#inicio" className="flex items-center gap-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-brand-cocoa">
           <Image src="/brand/logo-oh-my-dimsum.webp" alt="" width={40} height={40} />
-          <span className="whitespace-nowrap font-display text-base font-bold text-brand-cocoa min-[380px]:text-xl">{site.name}</span>
+          <span className="whitespace-nowrap font-display text-sm font-bold text-brand-cocoa min-[360px]:text-base min-[380px]:text-xl">{site.name}</span>
         </a>
 
         <ul className="hidden items-center gap-7 md:flex">

@@ -18,12 +18,17 @@ const variants: Record<Variant, string> = {
   outline: "border-2 border-brand-berry text-brand-berryText hover:bg-brand-blush/30",
 };
 
+/** Clases del botón, para usar el mismo aspecto en un <button> (ej. cuando falta completar datos). */
+export function buttonClass(variant: Variant = "primary", className?: string): string {
+  return cn(base, variants[variant], className);
+}
+
 /** Botón como enlace (todas las acciones del sitio llevan a otra sección o a WhatsApp). */
 export function ButtonLink({ variant = "primary", icon, className, children, ...props }: ButtonLinkProps) {
   const external = props.href?.startsWith("http");
   return (
     <a
-      className={cn(base, variants[variant], className)}
+      className={buttonClass(variant, className)}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       {...props}
     >

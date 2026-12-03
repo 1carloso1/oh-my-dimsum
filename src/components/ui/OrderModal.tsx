@@ -1,19 +1,30 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useOrder } from "@/hooks/useOrder";
-import { buildOrderMessage, buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { formatMXN } from "@/lib/utils";
-import { ButtonLink } from "./Button";
+import { buildOrderMessage, buildWhatsAppLink } from "@/lib/services/whatsappLink";
+import { upcomingDeliveryDates, type DeliveryDate } from "@/lib/deliveryDates";
+import { describeOrderInfo, validateDetails } from "@/lib/orderDetails";
+import { ButtonLink, buttonClass } from "./Button";
+import { DeliveryForm } from "./DeliveryForm";
 import { CloseIcon, TrashIcon, WhatsAppIcon } from "./Icons";
 import { describeSplit } from "@/lib/orderLines";
 import { LineStepper } from "./QuantityStepper";
 
 /** Resumen del pedido en ventana emergente: se revisa y edita antes de enviar el mensaje. */
 export function OrderModal() {
-  const { lines, totalItems, totalPrice, removeLine, clear, note, setNote, isOpen, close } = useOrder();
+  const {
+    lines, totalItems, totalPrice, removeLine, clear, details, setDetails,
+    hasLastOrder, repeatLastOrder, rememberOrder, isOpen, close,
+  } = useOrder();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const noteId = useId();
+  const formRef = useRef<HTMLDivElement>(null);
+  // Fechas calculadas en el navegador (no en el servidor) y al abrir, para que "hoy" siempre sea el de hoy.
+  const [dates, setDates] = useState<DeliveryDate[]>([]);
+  // Los errores solo se muestran después de intentar enviar.
+  const [showErrors, setShowErrors] = useState(false);
 
   // <dialog> nativo: Escape, foco y fondo inerte vienen incluidos
   useEffect(() => {
@@ -21,6 +32,11 @@ export function OrderModal() {
     if (!dialog) return;
     if (isOpen && !dialog.open) dialog.showModal();
     if (!isOpen && dialog.open) dialog.close();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) setDates(upcomingDeliveryDates(new Date()));
+    else setShowErrors(false);
   }, [isOpen]);
 
   // Evita que la página se desplace detrás de la ventana
@@ -31,7 +47,19 @@ export function OrderModal() {
     };
   }, [isOpen]);
 
-  const href = buildWhatsAppLink(buildOrderMessage(lines, totalPrice, note));
+  const errors = useMemo(() => validateDetails(details, dates), [details, dates]);
+  const info = describeOrderInfo(details, dates);
+  const href = info ? buildWhatsAppLink(buildOrderMessage(lines, totalPrice, info)) : "";
+
+  // Si falta algo, muestra los avisos y lleva el foco al primer campo con error.
+  const showMissing = () => {
+    setShowErrors(true);
+    requestAnimationFrame(() => {
+      const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      first?.scrollIntoView({ block: "center", behavior: "smooth" });
+      first?.focus({ preventScroll: true });
+    });
+  };
   const focusRing =
     "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa";
 
@@ -67,9 +95,16 @@ export function OrderModal() {
           {totalItems === 0 ? (
             <div className="px-6 py-10 text-center">
               <p className="text-lg text-brand-cocoaMuted">Tu pedido está vacío.</p>
-              <ButtonLink href="#menu" onClick={close} className="mt-5">
-                Ver el menú
-              </ButtonLink>
+              <div className="mt-5 flex flex-col items-center gap-3">
+                {hasLastOrder && (
+                  <button type="button" onClick={repeatLastOrder} className={buttonClass("primary")}>
+                    Repetir mi último pedido
+                  </button>
+                )}
+                <ButtonLink href="#menu" onClick={close} variant={hasLastOrder ? "outline" : "primary"}>
+                  Ver el menú
+                </ButtonLink>
+              </div>
             </div>
           ) : (
             <>
@@ -111,19 +146,11 @@ export function OrderModal() {
                   })}
                 </ul>
 
-                <div className="pb-4 pt-2">
-                  <label htmlFor={noteId} className="block text-base font-semibold text-brand-cocoa">
-                    Nota para tu pedido (opcional)
-                  </label>
-                  <textarea
-                    id={noteId}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    rows={2}
-                    maxLength={300}
-                    placeholder="Ej. punto de entrega y día que prefieres"
-                    className={`mt-1.5 w-full resize-none rounded-2xl border-2 border-brand-blush bg-white px-4 py-3 text-lg text-brand-cocoa placeholder:text-brand-cocoaMuted ${focusRing}`}
-                  />
+                <h3 className="mt-2 border-t-2 border-dashed border-brand-blush pt-5 font-display text-2xl font-bold text-brand-cocoa">
+                  Datos de entrega
+                </h3>
+                <div ref={formRef}>
+                  <DeliveryForm details={details} onChange={setDetails} dates={dates} errors={showErrors ? errors : {}} />
                 </div>
               </div>
 
@@ -132,14 +159,31 @@ export function OrderModal() {
                   <span className="font-display text-xl font-semibold text-brand-cocoa">Total</span>
                   <span className="font-display text-3xl font-bold text-brand-cocoa">{formatMXN(totalPrice)}</span>
                 </p>
-                <ButtonLink
-                  href={href}
-                  onClick={close}
-                  icon={<WhatsAppIcon className="h-5 w-5" />}
-                  className="mt-4 w-full"
-                >
-                  Enviar por WhatsApp
-                </ButtonLink>
+                {info ? (
+                  <ButtonLink
+                    href={href}
+                    onClick={() => {
+                      rememberOrder();
+                      close();
+                    }}
+                    icon={<WhatsAppIcon className="h-5 w-5" />}
+                    className="mt-4 w-full"
+                  >
+                    Enviar por WhatsApp
+                  </ButtonLink>
+                ) : (
+                  <>
+                    {showErrors && (
+                      <p role="alert" className="mt-3 text-base font-semibold text-brand-berryText">
+                        Faltan datos: revisa los campos marcados.
+                      </p>
+                    )}
+                    <button type="button" onClick={showMissing} className={buttonClass("primary", "mt-4 w-full")}>
+                      <WhatsAppIcon className="h-5 w-5" />
+                      Enviar por WhatsApp
+                    </button>
+                  </>
+                )}
                 <div className="mt-3 flex items-center justify-between gap-4">
                   <button
                     type="button"

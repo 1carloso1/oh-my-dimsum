@@ -55,8 +55,10 @@ export interface ZonaEntrega {
 
 /** Horario de entrega y las ciudades/puntos donde aplica. Para agregar más, sumar otra entrada en lib/data/schedule.ts. */
 export interface Entrega {
-  /** En minúsculas, ej. "jueves y sábados". */
+  /** Texto de los días, ej. "jueves y sábados". Se genera solo a partir de `weekdays` (lib/data/schedule.ts). */
   days: string;
+  /** Días de la semana en que aplica (0 = domingo … 6 = sábado). De aquí salen el texto y las fechas que se ofrecen al pedir. */
+  weekdays: number[];
   /** Ej. "3 a 5 pm". */
   hours: string;
   zones: ZonaEntrega[];
@@ -117,6 +119,35 @@ export interface OrderLine {
   quantity: number;
   /** Reparto de piezas elegido (solo productos con `pieces`). */
   split?: PieceSplit;
+}
+
+/** Punto fijo de entrega (sale de lib/data/schedule.ts). */
+export interface DeliveryPoint {
+  id: string;
+  /** Ej. "Sam's Club". */
+  label: string;
+  /** Ej. "Guadalupe, Zac.". */
+  city: string;
+  /** Días en que se entrega aquí (0 = domingo … 6 = sábado). Heredado del horario al que pertenece. */
+  weekdays: number[];
+  /** Horario de entrega, ej. "3 a 5 pm". Heredado del horario al que pertenece. */
+  hours: string;
+}
+
+export type PaymentMethod = "efectivo" | "transferencia";
+
+/** Datos que el cliente escribe o elige en el resumen del pedido. */
+export interface OrderDetails {
+  name: string;
+  /** Fecha de entrega elegida, "AAAA-MM-DD" (hora local). */
+  dayKey: string;
+  /** Id de un punto de `deliveryPoints`, o "otro" (otra ubicación). Vacío = sin elegir. */
+  pointId: string;
+  /** Dónde entregar cuando `pointId` es "otro". */
+  otherPlace: string;
+  payment: PaymentMethod | "";
+  /** Comentarios libres (opcional). */
+  note: string;
 }
 
 export interface PasoProceso {
