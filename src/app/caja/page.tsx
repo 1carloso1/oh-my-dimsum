@@ -47,11 +47,8 @@ export default async function CajaPage() {
           <p className="mt-1 text-sm text-brand-cocoaMuted">{user.email}</p>
         </div>
         <div className="flex gap-2">
-          <Link href="/panel" className={buttonClass("outline")}>
-            Pedidos
-          </Link>
-          <Link href="/cocina" className={buttonClass("outline")}>
-            Cocina
+          <Link href="/inicio" className={buttonClass("outline")}>
+            Inicio
           </Link>
           <form action={signOut}>
             <button type="submit" className={buttonClass("outline")}>

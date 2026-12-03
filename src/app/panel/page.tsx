@@ -81,11 +81,11 @@ export default async function PanelPage({
           </p>
         </div>
         <div className="flex gap-2">
-          <Link href="/caja" className={buttonClass("outline")}>
-            Caja
+          <Link href="/inicio" className={buttonClass("outline")}>
+            Inicio
           </Link>
-          <Link href="/cocina" className={buttonClass("outline")}>
-            Cocina
+          <Link href="/panel/cierre" className={buttonClass("outline")}>
+            Cierre del día
           </Link>
           <form action={signOut}>
             <button type="submit" className={buttonClass("outline")}>

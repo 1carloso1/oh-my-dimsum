@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { afterLoginPath, isProtectedPath, safeNextPath } from "./routes";
 
 describe("isProtectedPath", () => {
-  it("protege el panel, la caja y la cocina, y todo lo que cuelga de ellos", () => {
-    for (const p of ["/panel", "/panel/", "/caja", "/caja/nueva", "/cocina", "/cocina/pedidos/3"]) {
+  it("protege el inicio, el panel, la caja y la cocina, y todo lo que cuelga de ellos", () => {
+    for (const p of ["/inicio", "/panel", "/panel/", "/panel/cierre", "/caja", "/caja/nueva", "/cocina", "/cocina/pedidos/3"]) {
       expect(isProtectedPath(p), p).toBe(true);
     }
   });
 
   it("no protege el sitio público ni el login", () => {
-    for (const p of ["/", "/login", "/sitemap.xml", "/cajas", "/panelito", "/menu"]) {
+    for (const p of ["/", "/login", "/sitemap.xml", "/cajas", "/panelito", "/iniciox", "/menu"]) {
       expect(isProtectedPath(p), p).toBe(false);
     }
   });
@@ -21,7 +21,7 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/cocina?mesa=2")).toBe("/cocina?mesa=2");
   });
 
-  it("sin valor o con algo raro, regresa al panel", () => {
+  it("sin valor o con algo raro, regresa al inicio", () => {
     for (const v of [undefined, null, 42, "", "caja", "/", "/menu", "/login"]) {
       expect(safeNextPath(v), String(v)).toBe(afterLoginPath);
     }

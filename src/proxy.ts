@@ -8,5 +8,5 @@ export async function proxy(request: NextRequest) {
 // Solo el acceso y las rutas privadas: el sitio público no pasa por Supabase y funciona aunque no esté configurado.
 // Al agregar una ruta privada nueva, sumarla aquí y en lib/auth/routes.ts.
 export const config = {
-  matcher: ["/login", "/panel/:path*", "/caja/:path*", "/cocina/:path*"],
+  matcher: ["/login", "/inicio/:path*", "/panel/:path*", "/caja/:path*", "/cocina/:path*"],
 };

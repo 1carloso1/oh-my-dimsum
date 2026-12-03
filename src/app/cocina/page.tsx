@@ -80,11 +80,8 @@ export default async function CocinaPage({
           <p className="mt-1 text-base text-brand-cocoaMuted">{user.email}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/caja" className={buttonClass("outline")}>
-            Caja
-          </Link>
-          <Link href="/panel" className={buttonClass("outline")}>
-            Pedidos
+          <Link href="/inicio" className={buttonClass("outline")}>
+            Inicio
           </Link>
           <form action={signOut}>
             <button type="submit" className={buttonClass("outline")}>

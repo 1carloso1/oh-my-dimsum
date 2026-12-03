@@ -25,7 +25,7 @@ Antes de subir cambios: `npm run typecheck`, `npm test` y `npm run build`.
 
 ## Acceso del personal (`/login`) con Supabase
 
-El sitio público funciona sin Supabase. El acceso (`/login`, y las rutas privadas `/panel`, `/caja` y `/cocina`) usa Supabase Auth con correo y contraseña.
+El sitio público funciona sin Supabase. El acceso (`/login`) y las rutas privadas (`/inicio`, `/panel`, `/caja` y `/cocina`) usan Supabase Auth con correo y contraseña. Al iniciar sesión se llega a `/inicio`.
 
 1. Crear el proyecto en [supabase.com](https://supabase.com) (plan gratuito).
 2. **Authentication → Sign In / Providers → Email:** desactivar **Allow new users to sign up** (nadie debe poder crearse una cuenta).
@@ -104,6 +104,21 @@ Pantalla para la tablet de cocina, con tarjetas grandes y botones fáciles de to
 - **Sonido opcional:** el botón "Sonido" avisa con un tono cuando entra un pedido nuevo (se activa con un toque en cada aparato) y mientras la pantalla está abierta se pide que no se apague.
 
 El acceso es el mismo del personal (`/login`) y la página no se indexa en buscadores.
+
+### Inicio (`/inicio`)
+
+Es la pantalla a la que se llega después de iniciar sesión: tres botones grandes, uno por aparato. **Caja** (vender y cobrar), **Cocina** (preparar y entregar, con el número de pedidos por preparar y listos) y **Pedidos** (historial, correcciones, transferencias y cierre del día). Cada pantalla tiene un botón "Inicio" para regresar. Para que un aparato abra directo su pantalla (por ejemplo la tablet de cocina), basta con guardar `/cocina` como favorito: si ya hay sesión, entra sin pasar por el inicio.
+
+### Cierre del día (`/panel/cierre`)
+
+Desde **Pedidos → Cierre del día** (o el botón del inicio). Muestra, para el día elegido (flechas para ver días anteriores; no se puede pasar de hoy):
+- **Vendido** y número de pedidos y piezas.
+- **Cobro:** efectivo, transferencias confirmadas y transferencias por confirmar (para revisarlas en el banco).
+- **Por origen:** venta local y en línea.
+- **Piezas vendidas** por tipo (dumplings y gyozas, según el reparto de cada plato) y el resto de productos, y los **más vendidos** (por cantidad, con lo que dejaron).
+- **Cancelados** (no cuentan en los totales) y un aviso si quedan pedidos **sin entregar**, que sí están incluidos en los totales.
+
+Qué día cuenta cada pedido: las ventas locales, el día en que se hicieron (se cobran en el momento); los pedidos en línea, el día en que se entregan. Es solo lectura: no cambia nada en la base. La lógica está en `src/lib/cierre/summary.ts`.
 
 ## Dónde se edita cada cosa
 

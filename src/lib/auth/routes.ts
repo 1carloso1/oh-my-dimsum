@@ -1,9 +1,9 @@
 /** Rutas que solo ve el personal con sesión iniciada. Las páginas nuevas privadas (caja, cocina…) se agregan aquí. */
-export const protectedPrefixes = ["/panel", "/caja", "/cocina"] as const;
+export const protectedPrefixes = ["/inicio", "/panel", "/caja", "/cocina"] as const;
 
 /** Página de inicio de sesión y a dónde se llega después de entrar si no se pidió otra ruta. */
 export const loginPath = "/login";
-export const afterLoginPath = "/panel";
+export const afterLoginPath = "/inicio";
 
 export function isProtectedPath(pathname: string): boolean {
   return protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
