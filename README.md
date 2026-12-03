@@ -25,7 +25,7 @@ Antes de subir cambios: `npm run typecheck`, `npm test` y `npm run build`.
 
 ## Acceso del personal (`/login`) con Supabase
 
-El sitio público funciona sin Supabase. El acceso (`/login`, y las rutas privadas `/panel`, y después `/caja` y `/cocina`) usa Supabase Auth con correo y contraseña.
+El sitio público funciona sin Supabase. El acceso (`/login`, y las rutas privadas `/panel`, `/caja` y `/cocina`) usa Supabase Auth con correo y contraseña.
 
 1. Crear el proyecto en [supabase.com](https://supabase.com) (plan gratuito).
 2. **Authentication → Sign In / Providers → Email:** desactivar **Allow new users to sign up** (nadie debe poder crearse una cuenta).
@@ -92,6 +92,18 @@ Pantalla para vender en persona (bazar o local), pensada para celular o tablet:
 4. La pestaña **Ventas de hoy** lista las ventas de hoy de la caja **y de la página** (más los pedidos en línea que se entregan hoy), con pestañas *Todas / En línea / Venta local*. Las que faltan por entregar van arriba (las locales primero, con su barra de tiempo) y el resumen del día (efectivo, transferencias confirmadas y por confirmar) corresponde a la pestaña elegida. Cada venta tiene sus botones de estado, **Entregada**, **Confirmar transferencia** y **Cancelar**.
 
 Las ventas se guardan en la misma tabla `orders` que los pedidos de la web (`source = 'caja'`), así que también aparecen en `/panel`. Seguridad: la venta se registra con una acción del servidor que verifica la sesión y que el correo esté en `staff`, recalcula precios con `menu.ts` y valida que el efectivo alcance. La venta en curso se guarda en el navegador con llaves propias (`ohmydimsum:caja:*`), sin mezclarse con el pedido de un cliente. Los billetes de los atajos, el tiempo de entrega y la duración del aviso se cambian en `src/lib/data/caja.ts`.
+
+### Cocina (`/cocina`)
+
+Pantalla para la tablet de cocina, con tarjetas grandes y botones fáciles de tocar:
+- **Dos vistas:** *Por preparar* (nuevas y en preparación) y *Listas* (esperan entrega), cada una con su contador, y los mismos filtros de origen (*Todas / En línea / Venta local*).
+- **Orden por urgencia:** primero las ventas locales (la más antigua arriba, con su barra de 15 min) y luego los pedidos en línea por día de entrega, con las etiquetas **Hoy**, **Mañana** y **Atrasado**.
+- **Total por preparar** arriba de cada grupo (piezas de dumpling y gyoza, y el resto de productos). Cada tarjeta muestra el reparto de cada plato y, si piden varios, cuántas piezas hay que hacer en total; la nota del cliente va resaltada.
+- **Un botón grande por pedido:** *Empezar → ¡Lista! → Entregada*, y uno discreto para regresar un paso si se tocó sin querer. Cancelar y reabrir se hacen desde `/caja` o `/panel`. En *Listas* también se ve la forma de pago y el total.
+- **En vivo:** la pantalla escucha los cambios de la tabla `orders` con Supabase Realtime y se actualiza al instante (un pedido nuevo de la página o de la caja aparece solo). Si el tiempo real falla, consulta cada 10 s; el indicador de arriba dice "En vivo" o "Se actualiza cada 10 s". La publicación de Realtime ya la crea la migración de pedidos; si hace falta revisarla: Supabase → Database → Publications → `supabase_realtime` debe incluir `orders`.
+- **Sonido opcional:** el botón "Sonido" avisa con un tono cuando entra un pedido nuevo (se activa con un toque en cada aparato) y mientras la pantalla está abierta se pide que no se apague.
+
+El acceso es el mismo del personal (`/login`) y la página no se indexa en buscadores.
 
 ## Dónde se edita cada cosa
 

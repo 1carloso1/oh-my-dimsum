@@ -261,3 +261,12 @@ describe("contrato servidor de la página ↔ create_order", () => {
     expect(saved.rows[0]).toEqual({ cash_received: 200, source: "caja" });
   });
 });
+
+describe("tiempo real (pantalla de cocina)", () => {
+  it("pedidos y sus productos se publican en supabase_realtime", async () => {
+    const r = await db.query<{ tablename: string }>(
+      "select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename",
+    );
+    expect(r.rows.map((x) => x.tablename)).toEqual(["order_items", "orders"]);
+  });
+});

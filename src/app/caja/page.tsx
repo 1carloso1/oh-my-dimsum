@@ -50,6 +50,9 @@ export default async function CajaPage() {
           <Link href="/panel" className={buttonClass("outline")}>
             Pedidos
           </Link>
+          <Link href="/cocina" className={buttonClass("outline")}>
+            Cocina
+          </Link>
           <form action={signOut}>
             <button type="submit" className={buttonClass("outline")}>
               Salir

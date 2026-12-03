@@ -84,6 +84,9 @@ export default async function PanelPage({
           <Link href="/caja" className={buttonClass("outline")}>
             Caja
           </Link>
+          <Link href="/cocina" className={buttonClass("outline")}>
+            Cocina
+          </Link>
           <form action={signOut}>
             <button type="submit" className={buttonClass("outline")}>
               Cerrar sesión
