@@ -39,6 +39,11 @@ export interface FotoProducto {
   alt: string;
   width: number;
   height: number;
+  /**
+   * Qué parte de la foto se queda visible cuando se recorta al marco (CSS object-position),
+   * ej. "center top" o "50% 30%". Por defecto "center".
+   */
+  position?: string;
 }
 
 /** Puntos de entrega de una ciudad. */
@@ -62,7 +67,27 @@ export interface MenuItem {
   name: string;
   /** Precio en MXN. */
   price: number;
+  /**
+   * Piezas de gyoza/dumpling que lleva el producto. Si existe, al agregarlo el cliente reparte
+   * cuántas piezas quiere de cada tipo (lib/data/pieceTypes.ts). Sin este campo (rollos, extras,
+   * congelados) el producto se agrega directo.
+   */
+  pieces?: number;
 }
+
+/** Tipo de pieza entre las que el cliente reparte un producto (ej. dumpling o gyoza). */
+export interface PieceType {
+  id: string;
+  /** Para "1 dumpling". */
+  singular: string;
+  /** Para "3 dumplings". */
+  plural: string;
+  /** Nombre en el selector. */
+  label: string;
+}
+
+/** Reparto de piezas por tipo, ej. { dumpling: 3, gyoza: 3 }. */
+export type PieceSplit = Record<string, number>;
 
 export type MenuTone = "blush" | "coral" | "cream" | "outline" | "ice";
 
@@ -73,9 +98,25 @@ export interface MenuCategory {
   items: MenuItem[];
 }
 
+/** Hoja (pestaña) del menú: agrupa categorías de lib/data/menu.ts. Ver lib/data/menuSheets.ts. */
+export interface MenuSheet {
+  id: string;
+  /** Texto corto de la pestaña. */
+  label: string;
+  /** Ids de las categorías de menu.ts que se muestran en esta hoja, en orden. */
+  categoryIds: string[];
+  /** Fotos de la hoja (carrusel). Sin fotos se muestra la mascota. */
+  photos?: FotoProducto[];
+}
+
+
 export interface OrderLine {
+  /** Identifica la línea: el id del producto, más el reparto si lo tiene (dos repartos distintos son líneas distintas). */
+  key: string;
   item: MenuItem;
   quantity: number;
+  /** Reparto de piezas elegido (solo productos con `pieces`). */
+  split?: PieceSplit;
 }
 
 export interface PasoProceso {

@@ -10,6 +10,7 @@ import { FAQSection } from "@/components/sections/FAQSection";
 import { ContactoSection } from "@/components/sections/ContactoSection";
 import { OrderBar } from "@/components/ui/OrderBar";
 import { OrderModal } from "@/components/ui/OrderModal";
+import { PlateBuilderModal } from "@/components/ui/PlateBuilderModal";
 import { WhatsAppFloat } from "@/components/ui/WhatsAppFloat";
 
 export default function Home() {
@@ -28,6 +29,7 @@ export default function Home() {
       <Footer />
       <OrderBar />
       <OrderModal />
+      <PlateBuilderModal />
       <WhatsAppFloat />
     </OrderProvider>
   );

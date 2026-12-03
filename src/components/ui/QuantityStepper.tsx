@@ -1,6 +1,6 @@
 "use client";
 
-import type { MenuItem } from "@/types";
+import type { MenuItem, OrderLine } from "@/types";
 import { useOrder } from "@/hooks/useOrder";
 import { cn } from "@/lib/utils";
 import { MinusIcon, PlusIcon } from "./Icons";
@@ -8,17 +8,36 @@ import { MinusIcon, PlusIcon } from "./Icons";
 const btn =
   "grid h-10 w-10 place-items-center rounded-full transition-colors duration-150 " +
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa";
+const btnSmall = "h-9 w-9";
+const minusClass = cn(btn, btnSmall, "text-brand-berryText hover:bg-brand-blush/40");
+const plusClass = cn(btn, btnSmall, "bg-brand-berry text-white hover:bg-brand-berryHover");
 
+function Count({ value }: { value: number }) {
+  return (
+    <span key={value} className="w-6 text-center font-display text-lg font-bold text-brand-cocoa motion-safe:animate-pop" aria-live="polite">
+      {value}
+    </span>
+  );
+}
+
+/**
+ * Botón + del menú.
+ * - Producto directo (rollos, extras, congelados): + y − normales.
+ * - Producto con piezas (plato o paquete): + abre la ventana para repartir dumpling/gyoza; el contador
+ *   suma todos sus repartos y se editan o quitan desde el resumen del pedido (cada reparto es una línea).
+ */
 export function QuantityStepper({ item }: { item: MenuItem }) {
-  const { quantityOf, add, remove } = useOrder();
+  const { quantityOf, add, decrement, openBuilder } = useOrder();
   const qty = quantityOf(item.id);
+  const hasPieces = item.pieces !== undefined;
+  const addOne = () => (hasPieces ? openBuilder(item) : add(item));
 
   if (qty === 0) {
     return (
       <button
         type="button"
-        onClick={() => add(item)}
-        aria-label={`Agregar ${item.name} al pedido`}
+        onClick={addOne}
+        aria-label={hasPieces ? `Elegir piezas de ${item.name}` : `Agregar ${item.name} al pedido`}
         className={cn(btn, "bg-brand-berry text-white hover:bg-brand-berryHover")}
       >
         <PlusIcon className="h-5 w-5" />
@@ -28,23 +47,36 @@ export function QuantityStepper({ item }: { item: MenuItem }) {
 
   return (
     <div className="flex items-center gap-1 rounded-full bg-white/80 p-0.5 ring-2 ring-brand-berry">
-      <button
-        type="button"
-        onClick={() => remove(item)}
-        aria-label={`Quitar uno de ${item.name}`}
-        className={cn(btn, "h-9 w-9 text-brand-berryText hover:bg-brand-blush/40")}
-      >
-        <MinusIcon className="h-5 w-5" />
-      </button>
-      <span key={qty} className="w-6 text-center font-display text-lg font-bold text-brand-cocoa motion-safe:animate-pop" aria-live="polite">
-        {qty}
+      {!hasPieces && (
+        <button type="button" onClick={() => decrement(item.id)} aria-label={`Quitar uno de ${item.name}`} className={minusClass}>
+          <MinusIcon className="h-5 w-5" />
+        </button>
+      )}
+      <span className={cn(hasPieces && "pl-3")}>
+        <Count value={qty} />
       </span>
       <button
         type="button"
-        onClick={() => add(item)}
-        aria-label={`Agregar otro ${item.name}`}
-        className={cn(btn, "h-9 w-9 bg-brand-berry text-white hover:bg-brand-berryHover")}
+        onClick={addOne}
+        aria-label={hasPieces ? `Armar otro ${item.name}` : `Agregar otro ${item.name}`}
+        className={plusClass}
       >
+        <PlusIcon className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+/** + y − de una línea del resumen del pedido (cada línea es un producto con su reparto). */
+export function LineStepper({ line }: { line: OrderLine }) {
+  const { increment, decrement } = useOrder();
+  return (
+    <div className="flex items-center gap-1 rounded-full bg-white/80 p-0.5 ring-2 ring-brand-berry">
+      <button type="button" onClick={() => decrement(line.key)} aria-label={`Quitar uno de ${line.item.name}`} className={minusClass}>
+        <MinusIcon className="h-5 w-5" />
+      </button>
+      <Count value={line.quantity} />
+      <button type="button" onClick={() => increment(line.key)} aria-label={`Agregar otro ${line.item.name}`} className={plusClass}>
         <PlusIcon className="h-5 w-5" />
       </button>
     </div>

@@ -1,5 +1,6 @@
 import type { OrderLine } from "@/types";
 import { formatMXN } from "@/lib/utils";
+import { describeSplit } from "@/lib/orderLines";
 import { site } from "../data/site";
 
 /** Número en formato internacional sin "+" (ej. 524921234567). */
@@ -20,7 +21,10 @@ export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido"): s
 
 export function buildOrderMessage(lines: OrderLine[], total: number, note = ""): string {
   const detail = lines
-    .map(({ item, quantity }) => `• ${quantity} × ${item.name} — ${formatMXN(item.price * quantity)}`)
+    .map(({ item, quantity, split }) => {
+      const detail = split ? ` (${describeSplit(split)})` : "";
+      return `• ${quantity} × ${item.name}${detail} — ${formatMXN(item.price * quantity)}`;
+    })
     .join("\n");
   const extra = note.trim() ? `\n\nNota: ${note.trim()}` : "";
   return `¡Hola! Quiero hacer este pedido\n\n${detail}\n\nTotal: ${formatMXN(total)}${extra}`;

@@ -1,0 +1,30 @@
+import type { MenuCategory } from "@/types";
+import { cn, formatMXN } from "@/lib/utils";
+import { QuantityStepper } from "@/components/ui/QuantityStepper";
+import { tones } from "./tones";
+
+/** Recuadro de una categoría del menú con sus productos, precios y botón +. */
+export function CategoryBox({ category }: { category: MenuCategory }) {
+  return (
+    <div className={cn("rounded-blob border-[3px] px-5 pb-4 sm:px-7", tones[category.tone].box)}>
+      {/* El título va dentro del flujo y sube sobre el borde: si es largo y ocupa dos líneas, empuja la lista en vez de taparla. */}
+      <h3
+        className={cn(
+          "-mt-6 mb-2 block w-fit max-w-full rounded-full px-5 py-1.5 font-display text-xl font-bold sm:text-2xl",
+          tones[category.tone].tab,
+        )}
+      >
+        {category.title}
+      </h3>
+      <ul className="divide-y-2 divide-dotted divide-brand-cocoa/15">
+        {category.items.map((item) => (
+          <li key={item.id} className="flex items-center gap-3 py-3.5">
+            <span className="flex-1 text-lg leading-snug text-brand-cocoa">{item.name}</span>
+            <span className="font-display text-xl font-bold text-brand-cocoa">{formatMXN(item.price)}</span>
+            <QuantityStepper item={item} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

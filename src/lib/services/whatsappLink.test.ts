@@ -4,8 +4,13 @@ import { formatMXN } from "@/lib/utils";
 import { buildOrderMessage, buildWhatsAppLink, formatPhone, getWhatsAppNumber } from "./whatsappLink";
 
 const lines: OrderLine[] = [
-  { item: { id: "gd-6", name: "Plato de 6 piezas", price: 125 }, quantity: 2 },
-  { item: { id: "ex-salsa", name: "Porción extra de salsa", price: 10 }, quantity: 1 },
+  {
+    key: "gd-6|dumpling:3,gyoza:3",
+    item: { id: "gd-6", name: "Plato de 6 piezas", price: 125, pieces: 6 },
+    quantity: 2,
+    split: { dumpling: 3, gyoza: 3 },
+  },
+  { key: "ex-salsa", item: { id: "ex-salsa", name: "Porción extra de salsa", price: 10 }, quantity: 1 },
 ];
 
 describe("formatPhone", () => {
@@ -35,9 +40,14 @@ describe("buildWhatsAppLink", () => {
 describe("buildOrderMessage", () => {
   it("lista cada producto con cantidad y subtotal, y el total", () => {
     const msg = buildOrderMessage(lines, 260);
-    expect(msg).toContain(`• 2 × Plato de 6 piezas — ${formatMXN(250)}`);
+    expect(msg).toContain(`• 2 × Plato de 6 piezas (3 dumplings y 3 gyozas) — ${formatMXN(250)}`);
     expect(msg).toContain(`• 1 × Porción extra de salsa — ${formatMXN(10)}`);
     expect(msg).toContain(`Total: ${formatMXN(260)}`);
+  });
+
+  it("un producto sin reparto no lleva paréntesis", () => {
+    expect(buildOrderMessage(lines, 260)).toContain("• 1 × Porción extra de salsa — ");
+    expect(buildOrderMessage(lines, 260)).not.toContain("salsa (");
   });
 
   it("agrega la nota solo si tiene texto", () => {

@@ -6,7 +6,8 @@ import { buildOrderMessage, buildWhatsAppLink } from "@/lib/services/whatsappLin
 import { formatMXN } from "@/lib/utils";
 import { ButtonLink } from "./Button";
 import { CloseIcon, TrashIcon, WhatsAppIcon } from "./Icons";
-import { QuantityStepper } from "./QuantityStepper";
+import { describeSplit } from "@/lib/orderLines";
+import { LineStepper } from "./QuantityStepper";
 
 /** Resumen del pedido en ventana emergente: se revisa y edita antes de enviar el mensaje. */
 export function OrderModal() {
@@ -74,32 +75,40 @@ export function OrderModal() {
             <>
               <div className="flex-1 overflow-y-auto px-6">
                 <ul className="divide-y-2 divide-dotted divide-brand-cocoa/15">
-                  {lines.map(({ item, quantity }) => (
-                    <li key={item.id} className="py-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-lg leading-snug text-brand-cocoa">{item.name}</p>
-                        <button
-                          type="button"
-                          onClick={() => removeLine(item)}
-                          aria-label={`Quitar ${item.name} del pedido`}
-                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-brand-berryText transition-colors duration-150 hover:bg-brand-blush/40 ${focusRing}`}
-                        >
-                          <TrashIcon className="h-5 w-5" />
-                        </button>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-3">
-                        <QuantityStepper item={item} />
-                        <p className="text-right">
-                          <span className="block font-display text-xl font-bold text-brand-cocoa">
-                            {formatMXN(item.price * quantity)}
-                          </span>
-                          {quantity > 1 && (
-                            <span className="block text-sm text-brand-cocoaMuted">{formatMXN(item.price)} c/u</span>
-                          )}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                  {lines.map((line) => {
+                    const { item, quantity, split } = line;
+                    return (
+                      <li key={line.key} className="py-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-lg leading-snug text-brand-cocoa">{item.name}</p>
+                            {split && (
+                              <p className="mt-0.5 text-base font-semibold text-brand-berryText">{describeSplit(split)}</p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeLine(line.key)}
+                            aria-label={`Quitar ${item.name}${split ? ` (${describeSplit(split)})` : ""} del pedido`}
+                            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-brand-berryText transition-colors duration-150 hover:bg-brand-blush/40 ${focusRing}`}
+                          >
+                            <TrashIcon className="h-5 w-5" />
+                          </button>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-3">
+                          <LineStepper line={line} />
+                          <p className="text-right">
+                            <span className="block font-display text-xl font-bold text-brand-cocoa">
+                              {formatMXN(item.price * quantity)}
+                            </span>
+                            {quantity > 1 && (
+                              <span className="block text-sm text-brand-cocoaMuted">{formatMXN(item.price)} c/u</span>
+                            )}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 <div className="pb-4 pt-2">

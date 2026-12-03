@@ -58,10 +58,21 @@ const config: Config = {
           "50%": { transform: "scale(1.18)" },
           "100%": { transform: "scale(1)" },
         },
+        // Cambio de hoja del menú: entra desde la derecha (siguiente) o desde la izquierda (anterior)
+        sheetNext: {
+          "0%": { transform: "translateX(28px)", opacity: "0" },
+          "100%": { transform: "translateX(0)", opacity: "1" },
+        },
+        sheetPrev: {
+          "0%": { transform: "translateX(-28px)", opacity: "0" },
+          "100%": { transform: "translateX(0)", opacity: "1" },
+        },
       },
       animation: {
         steam: "steam 2.6s ease-out infinite",
         pop: "pop 220ms ease-out",
+        "sheet-next": "sheetNext 320ms ease-out",
+        "sheet-prev": "sheetPrev 320ms ease-out",
       },
     },
   },
