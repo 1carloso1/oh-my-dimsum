@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildServerOrder } from "@/lib/orders/build";
+import { buildCajaOrder } from "@/lib/orders/caja";
 import { deliveryPoints, OTHER_POINT_ID, zonaHoraria } from "@/lib/data/schedule";
 import { nowInZone, upcomingDeliveryDates } from "@/lib/deliveryDates";
 import { emptyDetails } from "@/lib/orderDetails";
@@ -238,5 +239,25 @@ describe("contrato servidor de la página ↔ create_order", () => {
     expect(row.out_total).toBe(99 * 345);
     const saved = await db.query<{ delivery_is_other: boolean }>("select delivery_is_other from public.orders where number = $1 order by created_at desc limit 1", [row.out_number]);
     expect(saved.rows[0].delivery_is_other).toBe(true);
+  });
+
+  it("una venta de caja (sin entrega, con efectivo recibido) se guarda y cumple los checks", async () => {
+    const built = buildCajaOrder({
+      lines: [{ id: "gd-6", quantity: 1, split: { dumpling: 6 } }],
+      payment: "efectivo", cashReceived: 200, name: "", note: "",
+    });
+    if (!built.ok) throw new Error(built.error);
+    const a = built.args;
+    const r = await as("service_role", null, () =>
+      db.query<{ out_total: number }>(
+        "select * from public.create_order($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)",
+        [a.p_source, a.p_payment_method, a.p_customer_name, a.p_note, a.p_delivery_day, a.p_delivery_point, a.p_delivery_is_other, a.p_cash_received, JSON.stringify(a.p_items)],
+      ),
+    );
+    expect(r.rows[0].out_total).toBe(125);
+    const saved = await db.query<{ cash_received: number; source: string }>(
+      "select cash_received, source from public.orders where source = 'caja' order by created_at desc limit 1",
+    );
+    expect(saved.rows[0]).toEqual({ cash_received: 200, source: "caja" });
   });
 });

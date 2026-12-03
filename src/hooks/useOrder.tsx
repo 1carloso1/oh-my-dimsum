@@ -61,9 +61,16 @@ const OrderContext = createContext<OrderContextValue | null>(null);
 /**
  * Pedido sin backend: se arma en la página, se revisa en el resumen y se envía por WhatsApp.
  * Se guarda en el navegador (localStorage) para que sobreviva a recargas; solo ids, cantidades y datos
- * del cliente, los precios siempre salen del menú actual.
+ * del cliente, los precios siempre salen del menú actual. La caja usa el mismo proveedor con sus propias llaves
+ * de almacenamiento (`storageKeys`) para no mezclarse con el pedido de un cliente en el mismo navegador.
  */
-export function OrderProvider({ children }: { children: ReactNode }) {
+export interface StorageKeys {
+  order: string;
+  last: string;
+}
+const publicKeys: StorageKeys = { order: ORDER_KEY, last: LAST_ORDER_KEY };
+
+export function OrderProvider({ children, storageKeys = publicKeys }: { children: ReactNode; storageKeys?: StorageKeys }) {
   const [byKey, setByKey] = useState<Record<string, OrderLine>>({});
   const [details, setDetailsState] = useState<OrderDetails>(emptyDetails);
   const [lastOrder, setLastOrder] = useState<StoredOrder | null>(null);
@@ -109,22 +116,22 @@ export function OrderProvider({ children }: { children: ReactNode }) {
 
   // Recupera el pedido guardado al abrir la página (después de hidratar, para no desajustar el HTML del servidor).
   useEffect(() => {
-    const saved = parseStored(readStorage(ORDER_KEY));
+    const saved = parseStored(readStorage(storageKeys.order));
     if (saved) {
       const restored = restoreLines(saved.lines, menuItems);
       setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
       setDetailsState(saved.details);
     }
-    setLastOrder(parseStored(readStorage(LAST_ORDER_KEY)));
+    setLastOrder(parseStored(readStorage(storageKeys.last)));
     setHydrated(true);
-  }, []);
+  }, [storageKeys]);
 
   useEffect(() => {
     if (!hydrated) return;
     const lines = Object.values(byKey);
     const empty = lines.length === 0 && JSON.stringify(details) === JSON.stringify(emptyDetails);
-    writeStorage(ORDER_KEY, empty ? null : JSON.stringify(toStored(lines, details)));
-  }, [byKey, details, hydrated]);
+    writeStorage(storageKeys.order, empty ? null : JSON.stringify(toStored(lines, details)));
+  }, [byKey, details, hydrated, storageKeys]);
 
   const setDetails = useCallback((patch: Partial<OrderDetails>) => {
     setDetailsState((prev) => ({ ...prev, ...patch }));
@@ -139,8 +146,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const rememberOrder = useCallback(() => {
     const snapshot = toStored(Object.values(byKey), details);
     setLastOrder(snapshot);
-    writeStorage(LAST_ORDER_KEY, JSON.stringify(snapshot));
-  }, [byKey, details]);
+    writeStorage(storageKeys.last, JSON.stringify(snapshot));
+  }, [byKey, details, storageKeys]);
 
   const repeatLastOrder = useCallback(() => {
     if (!lastOrder) return;

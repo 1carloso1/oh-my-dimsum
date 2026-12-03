@@ -31,6 +31,10 @@ const config: Config = {
           // Texto
           cocoa: "#3B2418",
           cocoaMuted: "#6E4E3E",
+          // Semáforo de la barra de tiempo de las ventas locales (verde → naranja → rojo)
+          ok: "#2F9E5B",
+          warn: "#F29B1D",
+          late: "#D62839",
                     // Azul "hielo" solo para la categoría Congelados del menú
           ice: "#CFE9F7", // fondo de la caja
           iceBorder: "#5AA9D6", // borde
@@ -58,6 +62,16 @@ const config: Config = {
           "50%": { transform: "scale(1.18)" },
           "100%": { transform: "scale(1)" },
         },
+        // Aviso de venta registrada en la caja: baja desde arriba; la barra inferior marca cuánto falta para que se cierre
+        toastIn: {
+          "0%": { transform: "translateY(-24px) scale(0.94)", opacity: "0" },
+          "60%": { transform: "translateY(4px) scale(1.02)", opacity: "1" },
+          "100%": { transform: "translateY(0) scale(1)", opacity: "1" },
+        },
+        drain: {
+          "0%": { transform: "scaleX(1)" },
+          "100%": { transform: "scaleX(0)" },
+        },
         // Cambio de hoja del menú: entra desde la derecha (siguiente) o desde la izquierda (anterior)
         sheetNext: {
           "0%": { transform: "translateX(28px)", opacity: "0" },
@@ -71,6 +85,8 @@ const config: Config = {
       animation: {
         steam: "steam 2.6s ease-out infinite",
         pop: "pop 220ms ease-out",
+        "toast-in": "toastIn 380ms ease-out",
+        drain: "drain 3500ms linear forwards",
         "sheet-next": "sheetNext 320ms ease-out",
         "sheet-prev": "sheetPrev 320ms ease-out",
       },

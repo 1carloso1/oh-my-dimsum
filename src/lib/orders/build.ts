@@ -11,29 +11,40 @@ const allItems: MenuItem[] = menu.flatMap((c) => c.items);
 
 /** Argumentos de la función SQL create_order (ver supabase/migrations). */
 export interface CreateOrderArgs {
-  p_source: "web";
+  p_source: "web" | "caja";
   p_payment_method: string;
   p_customer_name: string;
   p_note: string | null;
-  p_delivery_day: string;
-  p_delivery_point: string;
+  p_delivery_day: string | null;
+  p_delivery_point: string | null;
   p_delivery_is_other: boolean;
-  p_cash_received: null;
+  p_cash_received: number | null;
   p_items: { id: string; name: string; price: number; quantity: number; split?: Record<string, number> }[];
 }
 
+/** Un pedido de la web siempre trae día y punto de entrega. */
+export type WebOrderArgs = CreateOrderArgs & { p_source: "web"; p_delivery_day: string; p_delivery_point: string };
+
 export type BuildResult =
-  | { ok: true; args: CreateOrderArgs; total: number; itemIds: string[]; info: OrderMessageInfo }
+  | { ok: true; args: WebOrderArgs; total: number; itemIds: string[]; info: OrderMessageInfo }
   | { ok: false; error: string; fields?: DetailErrors };
 
+export interface ResolvedLine {
+  item: MenuItem;
+  quantity: number;
+  split?: Record<string, number>;
+}
+
+export type ResolveResult = { ok: true; lines: ResolvedLine[]; total: number } | { ok: false; error: string };
+
 /**
- * Convierte lo que mandó el navegador en un pedido confiable: nombres y PRECIOS salen del menú del servidor,
- * el reparto debe sumar las piezas del producto, y el día debe ser una fecha de entrega vigente.
- * `now` es la hora real; las fechas se calculan en la zona horaria del negocio.
+ * Convierte las líneas que mandó el navegador en líneas confiables: producto y PRECIO salen del menú del servidor,
+ * el reparto debe sumar las piezas del producto, y las líneas repetidas se unen (máximo por producto).
+ * Lo comparten los pedidos de la web y los de la caja.
  */
-export function buildServerOrder(request: OrderRequest, now: Date = new Date(), items: MenuItem[] = allItems): BuildResult {
-  const merged = new Map<string, { item: MenuItem; quantity: number; split?: Record<string, number> }>();
-  for (const l of request.lines) {
+export function resolveLines(raw: OrderRequest["lines"], items: MenuItem[] = allItems): ResolveResult {
+  const merged = new Map<string, ResolvedLine>();
+  for (const l of raw) {
     const item = items.find((m) => m.id === l.id);
     if (!item) return { ok: false, error: "Un producto de tu pedido ya no está en el menú. Revisa tu pedido." };
 
@@ -51,17 +62,38 @@ export function buildServerOrder(request: OrderRequest, now: Date = new Date(), 
     if (quantity > orderLimits.maxQuantity) return { ok: false, error: `Demasiadas piezas de «${item.name}».` };
     merged.set(key, { item, quantity, split });
   }
+  const lines = [...merged.values()];
+  return { ok: true, lines, total: lines.reduce((sum, l) => sum + l.item.price * l.quantity, 0) };
+}
+
+/** Líneas listas para la función SQL (`p_items`). */
+export function toRpcItems(lines: ResolvedLine[]): CreateOrderArgs["p_items"] {
+  return lines.map((l) => ({
+    id: l.item.id,
+    name: l.item.name,
+    price: l.item.price,
+    quantity: l.quantity,
+    ...(l.split ? { split: l.split } : {}),
+  }));
+}
+
+/**
+ * Pedido de la web: además de las líneas, el día debe ser una fecha de entrega vigente y los datos de entrega
+ * completos. `now` es la hora real; las fechas se calculan en la zona horaria del negocio.
+ */
+export function buildServerOrder(request: OrderRequest, now: Date = new Date(), items: MenuItem[] = allItems): BuildResult {
+  const resolved = resolveLines(request.lines, items);
+  if (!resolved.ok) return resolved;
 
   const dates = upcomingDeliveryDates(nowInZone(zonaHoraria, now));
   const fields = validateDetails(request.details, dates);
   if (Object.keys(fields).length > 0) return { ok: false, error: "Faltan datos de entrega o ya no están vigentes.", fields };
   const info = describeOrderInfo(request.details, dates)!;
 
-  const lines = [...merged.values()];
   return {
     ok: true,
-    total: lines.reduce((sum, l) => sum + l.item.price * l.quantity, 0),
-    itemIds: [...new Set(lines.map((l) => l.item.id))],
+    total: resolved.total,
+    itemIds: [...new Set(resolved.lines.map((l) => l.item.id))],
     info,
     args: {
       p_source: "web",
@@ -73,13 +105,7 @@ export function buildServerOrder(request: OrderRequest, now: Date = new Date(), 
       p_delivery_point: info.placeShort,
       p_delivery_is_other: info.extraCost,
       p_cash_received: null,
-      p_items: lines.map((l) => ({
-        id: l.item.id,
-        name: l.item.name,
-        price: l.item.price,
-        quantity: l.quantity,
-        ...(l.split ? { split: l.split } : {}),
-      })),
+      p_items: toRpcItems(resolved.lines),
     },
   };
 }

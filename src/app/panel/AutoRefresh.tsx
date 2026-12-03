@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { buttonClass } from "@/components/ui/Button";
 
-const EVERY_MS = 30_000;
+const EVERY_MS = 10_000;
 
-/** Botón "Actualizar" y recarga automática cada 30 s (solo mientras la pestaña está visible). */
+/** Botón "Actualizar" y recarga automática cada 10 s (solo mientras la pestaña está visible). */
 export function AutoRefresh() {
   const router = useRouter();
   const [pending, start] = useTransition();

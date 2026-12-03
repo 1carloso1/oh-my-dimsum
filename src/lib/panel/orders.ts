@@ -127,8 +127,12 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
 /** Pedidos cuyo contenido todavía hay que preparar (una vez "lista" ya está hecha). */
 const toPrepareStatuses: OrderStatus[] = ["nueva", "preparando"];
 
+/** Una pantalla de pedidos agrupa las ventas locales por separado de las de la web (que van por día de entrega). */
 export interface DayGroup {
-  /** "AAAA-MM-DD" o null = sin día de entrega (caja). */
+  /** Identificador estable para listas y anclas. */
+  id: string;
+  kind: "local" | "entrega";
+  /** Día de entrega (web) o día de la venta (local, solo en historial); null = todas las locales activas juntas. */
   day: string | null;
   orders: OrderRow[];
   /** Cuántos pedidos cuentan (sin cancelados) y cuánto suman. */
@@ -138,27 +142,68 @@ export interface DayGroup {
   production: ProductionSummary;
 }
 
+export const isLocal = (o: Pick<OrderRow, "source">) => o.source === "caja";
+
+function makeGroup(
+  id: string,
+  kind: DayGroup["kind"],
+  day: string | null,
+  list: OrderRow[],
+  newestFirst: boolean,
+): DayGroup {
+  const sorted = [...list].sort((x, y) =>
+    newestFirst ? y.createdAt.localeCompare(x.createdAt) : x.createdAt.localeCompare(y.createdAt),
+  );
+  const counted = sorted.filter((o) => o.status !== "cancelada");
+  return {
+    id,
+    kind,
+    day,
+    orders: sorted,
+    count: counted.length,
+    total: counted.reduce((s, o) => s + o.total, 0),
+    production: summarizeProduction(sorted.filter((o) => toPrepareStatuses.includes(o.status))),
+  };
+}
+
 /**
- * Agrupa por día de entrega. Dentro de cada día, el pedido más antiguo primero (orden de llegada).
- * `direction`: "asc" muestra primero el día más cercano (por entregar); "desc", el más reciente (historial).
+ * Agrupa los pedidos para mostrarlos.
+ * - Por entregar: primero las ventas locales (juntas, la más antigua arriba porque es la más urgente) y luego los
+ *   pedidos en línea por día de entrega, el más cercano primero.
+ * - Historial: grupos por fecha, la más reciente primero (entrega para la web, día de la venta para las locales).
  */
-export function groupByDeliveryDay(orders: OrderRow[], direction: "asc" | "desc"): DayGroup[] {
-  const byDay = new Map<string | null, OrderRow[]>();
-  for (const o of orders) byDay.set(o.deliveryDay, [...(byDay.get(o.deliveryDay) ?? []), o]);
-  const sign = direction === "asc" ? 1 : -1;
-  return [...byDay]
-    .sort(([a], [b]) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : sign * a.localeCompare(b)))
-    .map(([day, list]) => {
-      const sorted = [...list].sort((x, y) => x.createdAt.localeCompare(y.createdAt));
-      const counted = sorted.filter((o) => o.status !== "cancelada");
-      return {
-        day,
-        orders: sorted,
-        count: counted.length,
-        total: counted.reduce((s, o) => s + o.total, 0),
-        production: summarizeProduction(sorted.filter((o) => toPrepareStatuses.includes(o.status))),
-      };
-    });
+export function groupOrders(orders: OrderRow[], tab: PanelTab): DayGroup[] {
+  if (tab === "pendientes") {
+    const local = orders.filter(isLocal);
+    const byDay = new Map<string, OrderRow[]>();
+    for (const o of orders.filter((o) => !isLocal(o))) {
+      const day = o.deliveryDay ?? "";
+      byDay.set(day, [...(byDay.get(day) ?? []), o]);
+    }
+    const groups = [...byDay]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, list]) => makeGroup(`entrega-${day || "sin"}`, "entrega", day || null, list, false));
+    return local.length > 0 ? [makeGroup("local", "local", null, local, false), ...groups] : groups;
+  }
+
+  const byKey = new Map<string, { kind: DayGroup["kind"]; day: string; list: OrderRow[] }>();
+  for (const o of orders) {
+    const kind = isLocal(o) ? "local" : "entrega";
+    const day = (isLocal(o) ? o.orderDate : o.deliveryDay) ?? "";
+    const key = `${kind}-${day}`;
+    const entry = byKey.get(key) ?? { kind, day, list: [] };
+    entry.list.push(o);
+    byKey.set(key, entry);
+  }
+  return [...byKey]
+    .sort(([, a], [, b]) => b.day.localeCompare(a.day) || (a.kind === "local" ? -1 : 1))
+    .map(([key, g]) => makeGroup(key, g.kind, g.day || null, g.list, true));
+}
+
+/** Título de un grupo: "Venta local", "Venta local · Jueves 3 dic" o "Sábado 5 dic". */
+export function groupTitle(g: Pick<DayGroup, "kind" | "day">): string {
+  if (g.kind === "entrega") return formatDay(g.day);
+  return g.day ? `Venta local · ${formatDay(g.day)}` : "Venta local";
 }
 
 export type PanelTab = "pendientes" | "historial";
@@ -174,6 +219,59 @@ export function parseTab(raw: unknown): PanelTab {
 export function splitByTab(orders: OrderRow[], tab: PanelTab): OrderRow[] {
   const active = (o: OrderRow) => activeStatuses.includes(o.status);
   return orders.filter((o) => (tab === "pendientes" ? active(o) : !active(o)));
+}
+
+/** De dónde vino el pedido: la página (en línea) o una venta en persona (local). */
+export type Origin = "todas" | "linea" | "local";
+export const originTabs: { id: Origin; label: string }[] = [
+  { id: "todas", label: "Todas" },
+  { id: "linea", label: "En línea" },
+  { id: "local", label: "Venta local" },
+];
+
+export function parseOrigin(raw: unknown): Origin {
+  return raw === "linea" || raw === "local" ? raw : "todas";
+}
+
+export function filterByOrigin(orders: OrderRow[], origin: Origin): OrderRow[] {
+  if (origin === "todas") return orders;
+  return orders.filter((o) => (origin === "local") === isLocal(o));
+}
+
+/** Pedido en línea cuyo día de entrega ya pasó y sigue sin marcarse como entregado o cancelado. */
+export function isOverdue(o: OrderRow, todayKey: string): boolean {
+  return !isLocal(o) && activeStatuses.includes(o.status) && o.deliveryDay !== null && o.deliveryDay < todayKey;
+}
+
+export interface StatusAction {
+  label: string;
+  status: OrderStatus;
+}
+
+/**
+ * Botones de estado de un pedido: el siguiente paso, un atajo directo a "Entregada" (para no pasar por todos los
+ * pasos si ya se entregó) y, en pedidos cerrados, reabrirlo. Cancelar se maneja aparte (pide confirmación).
+ */
+export function statusActions(status: OrderStatus): {
+  next?: StatusAction;
+  shortcut?: StatusAction;
+  reopen?: StatusAction;
+} {
+  switch (status) {
+    case "nueva":
+      return {
+        next: { label: "Preparando", status: "preparando" },
+        shortcut: { label: "Entregada", status: "entregada" },
+      };
+    case "preparando":
+      return { next: { label: "Lista", status: "lista" }, shortcut: { label: "Entregada", status: "entregada" } };
+    case "lista":
+      return { next: { label: "Entregada", status: "entregada" } };
+    case "entregada":
+      return { reopen: { label: "Reabrir", status: "lista" } };
+    case "cancelada":
+      return { reopen: { label: "Reabrir", status: "nueva" } };
+  }
 }
 
 export const statusLabels: Record<OrderStatus, string> = {
@@ -192,7 +290,7 @@ export function paymentLabel(o: Pick<OrderRow, "paymentMethod" | "paymentStatus"
 const dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "short" });
 /** "2026-12-05" → "Sábado 5 dic". */
 export function formatDay(day: string | null): string {
-  if (!day) return "Sin día de entrega";
+  if (!day) return "Sin fecha";
   const [y, m, d] = day.split("-").map(Number);
   return capitalize(
     dayFmt

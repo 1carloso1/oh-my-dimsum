@@ -1,6 +1,8 @@
 import { describeSplit } from "@/lib/orderLines";
 import { formatMXN } from "@/lib/utils";
-import { formatTime, paymentLabel, statusLabels, type OrderRow } from "@/lib/panel/orders";
+import { activeStatuses, formatTime, isLocal, paymentLabel, statusLabels, type OrderRow } from "@/lib/panel/orders";
+import { DeliveryTimer } from "./DeliveryTimer";
+import { OrderActions } from "./OrderActions";
 
 const statusStyle: Record<OrderRow["status"], string> = {
   nueva: "bg-brand-berry text-white",
@@ -10,8 +12,11 @@ const statusStyle: Record<OrderRow["status"], string> = {
   cancelada: "bg-brand-cocoa/10 text-brand-cocoaMuted line-through",
 };
 
-/** Un pedido: folio, cliente, entrega, pago, productos con su reparto y total. Solo lectura. */
-export function OrderCard({ order }: { order: OrderRow }) {
+/**
+ * Un pedido: folio, cliente, entrega, pago, productos con su reparto y total, con sus botones de estado.
+ * Las ventas locales activas llevan la barra de tiempo; los pedidos en línea con el día de entrega vencido, un aviso.
+ */
+export function OrderCard({ order, overdue = false }: { order: OrderRow; overdue?: boolean }) {
   const cancelled = order.status === "cancelada";
   return (
     <li className={`rounded-2xl border-2 border-brand-blush/60 bg-white/70 p-4 ${cancelled ? "opacity-70" : ""}`}>
@@ -25,10 +30,17 @@ export function OrderCard({ order }: { order: OrderRow }) {
             {statusLabels[order.status]}
           </span>
           <p className="mt-1 text-sm text-brand-cocoaMuted">
-            {order.source === "web" ? "Web" : "Caja"} · {formatTime(order.createdAt)}
+            {isLocal(order) ? "Venta local" : "En línea"} · {formatTime(order.createdAt)}
           </p>
         </div>
       </div>
+
+      {overdue && (
+        <p className="mt-2 rounded-xl bg-brand-blush/50 px-3 py-1 text-sm font-semibold text-brand-berryText">
+          Atrasado: el día de entrega ya pasó. Márcalo como entregado o cancélalo.
+        </p>
+      )}
+      {isLocal(order) && activeStatuses.includes(order.status) && <DeliveryTimer createdAt={order.createdAt} />}
 
       <ul className="mt-3 space-y-1 border-t-2 border-dotted border-brand-cocoa/15 pt-3">
         {order.items.map((item, i) => (
@@ -69,6 +81,8 @@ export function OrderCard({ order }: { order: OrderRow }) {
         <span className="font-display text-lg font-semibold text-brand-cocoa">Total</span>
         <span className="font-display text-2xl font-bold text-brand-cocoa">{formatMXN(order.total)}</span>
       </p>
+
+      <OrderActions order={order} />
     </li>
   );
 }

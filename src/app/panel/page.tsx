@@ -4,13 +4,21 @@ import { redirect } from "next/navigation";
 import { buttonClass } from "@/components/ui/Button";
 import { site } from "@/lib/data/site";
 import { isAllowedStaff } from "@/lib/auth/staff";
+import { dateKey } from "@/lib/caja/sales";
+import { zonaHoraria } from "@/lib/data/schedule";
+import { nowInZone } from "@/lib/deliveryDates";
 import { formatMXN } from "@/lib/utils";
 import {
-  formatDay,
-  groupByDeliveryDay,
+  activeStatuses,
+  filterByOrigin,
+  groupOrders,
+  groupTitle,
+  isOverdue,
+  originTabs,
   ordersSelect,
   panelTabs,
   parseOrderRows,
+  parseOrigin,
   parseTab,
   splitByTab,
 } from "@/lib/panel/orders";
@@ -29,12 +37,19 @@ export const dynamic = "force-dynamic";
 /** Cuántos pedidos recientes se cargan (suficiente para varias semanas de un negocio pequeño). */
 const MAX_ORDERS = 300;
 
-export default async function PanelPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
+export default async function PanelPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ver?: string; origen?: string }>;
+}) {
   // El proxy ya protege esta ruta; se revisa otra vez aquí por si alguna vez no corriera.
   const user = await getStaffUser();
   if (!user || !isAllowedStaff(user.email)) redirect("/login?next=/panel");
 
-  const tab = parseTab((await searchParams).ver);
+  const params = await searchParams;
+  const tab = parseTab(params.ver);
+  const origin = parseOrigin(params.origen);
+  const today = dateKey(nowInZone(zonaHoraria));
 
   // Se consulta con la sesión de la persona (no con la llave de servicio): las reglas de acceso de la base
   // deciden qué puede ver. Si su correo no está en la tabla `staff`, la base no le devuelve nada.
@@ -44,7 +59,16 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
     supabase.rpc("is_staff"),
   ]);
   const allOrders = parseOrderRows(data);
-  const groups = groupByDeliveryDay(splitByTab(allOrders, tab), tab === "pendientes" ? "asc" : "desc");
+  // Cuántos pedidos activos hay de cada origen (para los contadores de las pestañas)
+  const activeCount = (o: (typeof originTabs)[number]["id"]) =>
+    filterByOrigin(allOrders, o).filter((x) => activeStatuses.includes(x.status)).length;
+  const groups = groupOrders(filterByOrigin(splitByTab(allOrders, tab), origin), tab);
+  const href = (o: string, t: string) => {
+    const q = new URLSearchParams();
+    if (o !== "todas") q.set("origen", o);
+    if (t !== "pendientes") q.set("ver", t);
+    return q.size ? `/panel?${q}` : "/panel";
+  };
   const notInStaffTable = !error && staffCheck.data === false;
 
   return (
@@ -56,19 +80,47 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
             Sesión de <span className="font-semibold text-brand-cocoa">{user.email}</span>
           </p>
         </div>
-        <form action={signOut}>
-          <button type="submit" className={buttonClass("outline")}>
-            Cerrar sesión
-          </button>
-        </form>
+        <div className="flex gap-2">
+          <Link href="/caja" className={buttonClass("outline")}>
+            Caja
+          </Link>
+          <form action={signOut}>
+            <button type="submit" className={buttonClass("outline")}>
+              Cerrar sesión
+            </button>
+          </form>
+        </div>
       </header>
 
-      <nav aria-label="Vista de pedidos" className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      {/* Origen: pedidos de la página o ventas en persona */}
+      <nav aria-label="Origen de los pedidos" className="mt-6 flex flex-wrap gap-2">
+        {originTabs.map((o) => {
+          const n = activeCount(o.id);
+          return (
+            <Link
+              key={o.id}
+              href={href(o.id, tab)}
+              aria-current={origin === o.id ? "page" : undefined}
+              className={`rounded-full px-4 py-2 font-display text-base font-semibold transition-colors ${
+                origin === o.id
+                  ? "bg-brand-cocoa text-white"
+                  : "bg-white text-brand-cocoa ring-2 ring-brand-cocoa/15 hover:bg-brand-blush/30"
+              }`}
+            >
+              {o.label}
+              {n > 0 && <span className="ml-2 rounded-full bg-brand-berry px-2 py-0.5 text-sm text-white">{n}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Estado: lo que falta entregar o lo ya cerrado */}
+      <nav aria-label="Estado de los pedidos" className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           {panelTabs.map((t) => (
             <Link
               key={t.id}
-              href={t.id === "pendientes" ? "/panel" : `/panel?ver=${t.id}`}
+              href={href(origin, t.id)}
               aria-current={tab === t.id ? "page" : undefined}
               className={`rounded-full px-4 py-2 font-display text-base font-semibold transition-colors ${
                 tab === t.id ? "bg-brand-berry text-white" : "bg-brand-cream text-brand-cocoa hover:bg-brand-blush/50"
@@ -103,9 +155,9 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
 
       <div className="mt-6 space-y-10">
         {groups.map((group) => (
-          <section key={group.day ?? "sin-dia"} aria-labelledby={`dia-${group.day ?? "sin"}`}>
-            <h2 id={`dia-${group.day ?? "sin"}`} className="font-display text-2xl font-bold text-brand-cocoa">
-              {formatDay(group.day)}
+          <section key={group.id} aria-labelledby={`grupo-${group.id}`}>
+            <h2 id={`grupo-${group.id}`} className="font-display text-2xl font-bold text-brand-cocoa">
+              {groupTitle(group)}
             </h2>
             <p className="mt-1 text-base text-brand-cocoaMuted">
               {group.count} {group.count === 1 ? "pedido" : "pedidos"} · {formatMXN(group.total)}
@@ -131,7 +183,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
 
             <ul className="mt-4 space-y-4">
               {group.orders.map((order) => (
-                <OrderCard key={order.id} order={order} />
+                <OrderCard key={order.id} order={order} overdue={isOverdue(order, today)} />
               ))}
             </ul>
           </section>

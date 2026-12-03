@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   formatDay,
   formatTime,
-  groupByDeliveryDay,
+  filterByOrigin,
+  groupOrders,
+  groupTitle,
+  isOverdue,
+  parseOrigin,
+  statusActions,
   parseOrderRows,
   parseTab,
   paymentLabel,
@@ -102,28 +107,83 @@ describe("summarizeProduction", () => {
   });
 });
 
-describe("groupByDeliveryDay", () => {
+describe("groupOrders", () => {
   const orders = [
     order({ id: "1", number: 2, deliveryDay: "2026-12-10", createdAt: "2026-12-03T19:00:00Z" }),
     order({ id: "2", number: 1, deliveryDay: "2026-12-05", createdAt: "2026-12-03T20:00:00Z" }),
     order({ id: "3", number: 3, deliveryDay: "2026-12-05", createdAt: "2026-12-03T18:00:00Z", total: 100 }),
-    order({ id: "4", number: 4, deliveryDay: null }),
-    order({ id: "5", number: 5, deliveryDay: "2026-12-05", status: "cancelada", total: 999 }),
+    order({
+      id: "5",
+      number: 5,
+      deliveryDay: "2026-12-05",
+      status: "cancelada",
+      total: 999,
+      createdAt: "2026-12-03T18:30:00Z",
+    }),
+    order({ id: "L1", number: 7, source: "caja", deliveryDay: null, createdAt: "2026-12-03T22:10:00Z" }),
+    order({ id: "L2", number: 6, source: "caja", deliveryDay: null, createdAt: "2026-12-03T22:00:00Z" }),
   ];
-  it("ordena por día (el más cercano primero), con 'sin día' al final, y el más antiguo primero dentro del día", () => {
-    const g = groupByDeliveryDay(orders, "asc");
-    expect(g.map((x) => x.day)).toEqual(["2026-12-05", "2026-12-10", null]);
-    expect(g[0].orders.map((o) => o.id)).toEqual(["3", "5", "2"]);
+  it("por entregar: primero las ventas locales (la más antigua arriba) y luego los días de entrega, el más cercano primero", () => {
+    const g = groupOrders(orders, "pendientes");
+    expect(g.map((x) => x.id)).toEqual(["local", "entrega-2026-12-05", "entrega-2026-12-10"]);
+    expect(g[0].orders.map((o) => o.id)).toEqual(["L2", "L1"]);
+    expect(g[1].orders.map((o) => o.id)).toEqual(["3", "5", "2"]);
+    expect(groupTitle(g[0])).toBe("Venta local");
+    expect(groupTitle(g[1])).toBe("Sábado 5 dic");
   });
-  it("en historial el día más reciente va primero", () => {
-    expect(groupByDeliveryDay(orders, "desc").map((x) => x.day)).toEqual(["2026-12-10", "2026-12-05", null]);
+  it("sin ventas locales no aparece su grupo", () => {
+    expect(
+      groupOrders(
+        orders.filter((o) => o.source === "web"),
+        "pendientes",
+      ).some((g) => g.kind === "local"),
+    ).toBe(false);
+  });
+  it("historial: grupos por fecha, la más reciente primero y lo más nuevo arriba dentro de cada grupo", () => {
+    const hist = [
+      order({ id: "a", deliveryDay: "2026-12-05", createdAt: "2026-12-01T10:00:00Z" }),
+      order({ id: "b", deliveryDay: "2026-12-05", createdAt: "2026-12-02T10:00:00Z" }),
+      order({ id: "c", source: "caja", deliveryDay: null, orderDate: "2026-12-03", createdAt: "2026-12-03T10:00:00Z" }),
+      order({ id: "d", source: "caja", deliveryDay: null, orderDate: "2026-12-02", createdAt: "2026-12-02T10:00:00Z" }),
+    ];
+    const g = groupOrders(hist, "historial");
+    expect(g.map((x) => x.id)).toEqual(["entrega-2026-12-05", "local-2026-12-03", "local-2026-12-02"]);
+    expect(g[0].orders.map((o) => o.id)).toEqual(["b", "a"]);
+    expect(groupTitle(g[1])).toBe("Venta local · Jueves 3 dic");
   });
   it("los cancelados no cuentan ni suman, y las 'listas' ya no se cuentan como por preparar", () => {
-    const g = groupByDeliveryDay([...orders, order({ id: "6", deliveryDay: "2026-12-05", status: "lista" })], "asc")[0];
+    const g = groupOrders(
+      [...orders, order({ id: "6", deliveryDay: "2026-12-05", status: "lista" })],
+      "pendientes",
+    ).find((x) => x.id === "entrega-2026-12-05")!;
     expect(g.count).toBe(3);
     expect(g.total).toBe(125 + 100 + 125);
-    // 3 pedidos nuevos de 3+3 (ids 2 y 3; la lista y la cancelada no cuentan)
     expect(g.production.pieces.find((p) => p.id === "dumpling")?.count).toBe(6);
+  });
+});
+
+describe("origen, atrasados y acciones de estado", () => {
+  const web = order({ id: "w" });
+  const local = order({ id: "l", source: "caja", deliveryDay: null });
+  it("filtra por origen", () => {
+    expect(filterByOrigin([web, local], "todas")).toHaveLength(2);
+    expect(filterByOrigin([web, local], "linea").map((o) => o.id)).toEqual(["w"]);
+    expect(filterByOrigin([web, local], "local").map((o) => o.id)).toEqual(["l"]);
+    expect(parseOrigin("local")).toBe("local");
+    expect(parseOrigin("x")).toBe("todas");
+  });
+  it("marca atrasado solo un pedido en línea activo con el día de entrega ya pasado", () => {
+    expect(isOverdue(order({ deliveryDay: "2026-12-05" }), "2026-12-06")).toBe(true);
+    expect(isOverdue(order({ deliveryDay: "2026-12-05" }), "2026-12-05")).toBe(false);
+    expect(isOverdue(order({ deliveryDay: "2026-12-05", status: "entregada" }), "2026-12-06")).toBe(false);
+    expect(isOverdue(order({ source: "caja", deliveryDay: null }), "2026-12-06")).toBe(false);
+  });
+  it("ofrece el siguiente paso, el atajo a entregada y reabrir", () => {
+    expect(statusActions("nueva")).toMatchObject({ next: { status: "preparando" }, shortcut: { status: "entregada" } });
+    expect(statusActions("preparando").next?.status).toBe("lista");
+    expect(statusActions("lista")).toEqual({ next: { label: "Entregada", status: "entregada" } });
+    expect(statusActions("entregada").reopen?.status).toBe("lista");
+    expect(statusActions("cancelada").reopen?.status).toBe("nueva");
   });
 });
 
@@ -142,7 +202,7 @@ describe("pestañas y textos", () => {
   });
   it("da formato al día, a la hora de Zacatecas y al pago", () => {
     expect(formatDay("2026-12-05")).toBe("Sábado 5 dic");
-    expect(formatDay(null)).toBe("Sin día de entrega");
+    expect(formatDay(null)).toBe("Sin fecha");
     expect(formatTime("2026-12-03T21:45:00Z")).toMatch(/3:45/);
     expect(formatTime("basura")).toBe("");
     expect(paymentLabel({ paymentMethod: "efectivo", paymentStatus: "pendiente" })).toBe("Efectivo");

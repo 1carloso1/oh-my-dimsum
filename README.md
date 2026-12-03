@@ -69,9 +69,29 @@ Para apagar el registro sin tocar nada más: `registrarPedidos: false` en `src/l
 
 ### Pantalla de pedidos (`/panel`)
 
-Después de iniciar sesión, `/panel` muestra los pedidos guardados agrupados por día de entrega: cuántos son, cuánto suman y qué falta preparar (piezas de dumpling y gyoza según el reparto, más los demás productos). Pestañas: **Por entregar** (nueva, preparando, lista) e **Historial** (entregada, cancelada). Se actualiza sola cada 30 s y con el botón "Actualizar". Es solo lectura: cambiar estados llega con la cocina (Fase 4b).
+Después de iniciar sesión, `/panel` muestra los pedidos guardados. Dos filas de pestañas:
+- **Origen:** *Todas*, *En línea* (pedidos de la página) y *Venta local* (ventas de la caja), con un contador de pedidos activos.
+- **Estado:** *Por entregar* (nueva, preparando, lista) e *Historial* (entregada, cancelada).
+
+Por entregar muestra primero las ventas locales (la más antigua arriba) y después los pedidos en línea por día de entrega, con lo que falta preparar (piezas de dumpling y gyoza, más el resto de productos). Un pedido en línea cuyo día de entrega ya pasó y sigue abierto se marca **Atrasado**.
+
+Cada pedido tiene sus botones: el siguiente paso (**Preparando → Lista → Entregada**), **Entregada** directo (lo pasa al historial), **Confirmar transferencia**, **Cancelar** (pide confirmación) y **Reabrir** en el historial. La pantalla se actualiza sola cada 10 s y con el botón "Actualizar".
+
+**Nada se borra solo:** los pedidos se quedan en la base; lo único que se reinicia cada día es el folio (#1, #2…). Un pedido sigue en "Por entregar" hasta que se marque como entregado o cancelado.
+
+**Barra de tiempo de las ventas locales** (estilo "Overcooked"): cada venta activa trae una barra que se vacía en 15 minutos, verde → naranja (últimos 5 min) → roja y parpadeando con "¡Tarde! +mm:ss". Se ve en `/panel` y en la pestaña "Ventas de hoy" de la caja, y se detiene al marcar la venta como entregada o cancelada. Los tiempos y la duración del aviso de venta se cambian en `src/lib/data/caja.ts`.
 
 Se consulta con la sesión de quien entra, no con la llave de servicio, así que las reglas de la base deciden qué ve. Si el correo no está en la tabla `staff`, la pantalla lo avisa y dice cómo agregarlo.
+
+### Caja (`/caja`)
+
+Pantalla para vender en persona (bazar o local), pensada para celular o tablet:
+1. Se eligen los productos (los platos y paquetes abren el reparto dumpling/gyoza) y se da **Cobrar**.
+2. Forma de pago: **efectivo** (opcionalmente se captura lo que dio el cliente, con atajos de billetes y cálculo de cambio) o **transferencia** (queda *por confirmar*).
+3. Al registrar, un aviso emergente muestra el **número de orden** en grande unos segundos y se cierra solo; no bloquea la pantalla, así que se sigue vendiendo.
+4. La pestaña **Ventas de hoy** lista las ventas de hoy de la caja **y de la página** (más los pedidos en línea que se entregan hoy), con pestañas *Todas / En línea / Venta local*. Las que faltan por entregar van arriba (las locales primero, con su barra de tiempo) y el resumen del día (efectivo, transferencias confirmadas y por confirmar) corresponde a la pestaña elegida. Cada venta tiene sus botones de estado, **Entregada**, **Confirmar transferencia** y **Cancelar**.
+
+Las ventas se guardan en la misma tabla `orders` que los pedidos de la web (`source = 'caja'`), así que también aparecen en `/panel`. Seguridad: la venta se registra con una acción del servidor que verifica la sesión y que el correo esté en `staff`, recalcula precios con `menu.ts` y valida que el efectivo alcance. La venta en curso se guarda en el navegador con llaves propias (`ohmydimsum:caja:*`), sin mezclarse con el pedido de un cliente. Los billetes de los atajos, el tiempo de entrega y la duración del aviso se cambian en `src/lib/data/caja.ts`.
 
 ## Dónde se edita cada cosa
 
