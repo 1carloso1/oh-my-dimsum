@@ -22,9 +22,9 @@ export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido"): s
 
 /**
  * Mensaje del pedido. Con `info` (nombre, entrega, punto, pago) sale ordenado por secciones;
- * sin `info` solo lleva los productos y el total.
+ * sin `info` solo lleva los productos y el total. Con `folio` (pedido ya registrado) el mensaje lo incluye.
  */
-export function buildOrderMessage(lines: OrderLine[], total: number, info?: OrderMessageInfo): string {
+export function buildOrderMessage(lines: OrderLine[], total: number, info?: OrderMessageInfo, folio?: number): string {
   const detail = lines
     .map(({ item, quantity, split }) => {
       const pieces = split ? ` (${describeSplit(split)})` : "";
@@ -36,5 +36,5 @@ export function buildOrderMessage(lines: OrderLine[], total: number, info?: Orde
     : "";
   const totalLine = `*Total:* ${formatMXN(total)}${info?.extraCost ? " (más el costo extra de entrega, por confirmar)" : ""}`;
   const note = info?.note ? `\n\nNota: ${info.note}` : "";
-  return `¡Hola! Quiero hacer este pedido${header}\n\n*Pedido:*\n${detail}\n\n${totalLine}${note}`;
+  return `¡Hola! Quiero hacer este pedido${folio ? ` *#${folio}*` : ""}${header}\n\n*Pedido:*\n${detail}\n\n${totalLine}${note}`;
 }

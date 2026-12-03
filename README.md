@@ -54,7 +54,24 @@ Reglas de acceso (probadas en `src/lib/db/pedidos.migration.test.ts`, con un Pos
 - El personal (`staff`) ve los pedidos y solo cambia estado, pago, efectivo recibido y nota. Para cancelar se usa el estado `cancelada`; no se borra nada.
 - "Agotado hoy" lo lee cualquiera y solo lo cambia el personal.
 
-La **llave de servicio** (`secret` / `service_role`) se usará en la Fase 3b, solo como variable del servidor (sin `NEXT_PUBLIC_`). Nunca en el navegador ni en el repositorio.
+### Cómo se guarda un pedido de la web
+
+1. El cliente da "Confirmar pedido": el navegador manda a `POST /api/pedidos` **solo** qué productos, cuántos, el reparto y los datos de entrega (nunca precios).
+2. El servidor (`src/lib/orders/`) vuelve a calcular todo con `src/lib/data/menu.ts`: precios, que el reparto sume las piezas, que el día sea una fecha de entrega vigente (en la zona horaria `zonaHoraria` de `schedule.ts`) y que nada esté "agotado hoy". Luego llama a `create_order` con la llave de servicio y responde con el folio.
+3. La página muestra "¡Pedido #N registrado!" y un botón para abrir WhatsApp con el mensaje que ya incluye el folio.
+4. Si no se pudo guardar (Supabase pausado, sin internet, límite de peticiones), el cliente puede mandar el pedido directo por WhatsApp, sin folio, como antes. Si la respuesta se perdió (puede que sí se haya guardado) no se ofrece reintentar, para no duplicar el pedido.
+
+Para apagar el registro sin tocar nada más: `registrarPedidos: false` en `src/lib/data/site.ts` (vuelve el flujo directo a WhatsApp).
+
+**Llave de servicio.** Agrega `SUPABASE_SECRET_KEY` (Supabase → Project Settings → API Keys → *Secret key*) en `.env.local` y en Vercel → Settings → Environment Variables (Production y Preview). Es solo del servidor: nunca con prefijo `NEXT_PUBLIC_`, nunca en el navegador ni en el repositorio. Si falta, la ruta responde 503 y la página usa el WhatsApp directo. Tras agregarla en Vercel hay que volver a desplegar.
+
+**Límite de peticiones.** `/api/pedidos` acepta 6 intentos por IP cada 10 minutos (`src/lib/orders/limits.ts`). Se lleva en memoria de cada instancia del servidor, así que frena abusos simples pero no es una barrera total; si algún día hay spam real, se suma Cloudflare Turnstile o un límite con Upstash.
+
+### Pantalla de pedidos (`/panel`)
+
+Después de iniciar sesión, `/panel` muestra los pedidos guardados agrupados por día de entrega: cuántos son, cuánto suman y qué falta preparar (piezas de dumpling y gyoza según el reparto, más los demás productos). Pestañas: **Por entregar** (nueva, preparando, lista) e **Historial** (entregada, cancelada). Se actualiza sola cada 30 s y con el botón "Actualizar". Es solo lectura: cambiar estados llega con la cocina (Fase 4b).
+
+Se consulta con la sesión de quien entra, no con la llave de servicio, así que las reglas de la base deciden qué ve. Si el correo no está en la tabla `staff`, la pantalla lo avisa y dice cómo agregarlo.
 
 ## Dónde se edita cada cosa
 

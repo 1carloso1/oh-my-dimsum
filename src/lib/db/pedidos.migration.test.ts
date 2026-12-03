@@ -4,6 +4,10 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildServerOrder } from "@/lib/orders/build";
+import { deliveryPoints, OTHER_POINT_ID, zonaHoraria } from "@/lib/data/schedule";
+import { nowInZone, upcomingDeliveryDates } from "@/lib/deliveryDates";
+import { emptyDetails } from "@/lib/orderDetails";
 
 const dir = join(process.cwd(), "supabase", "migrations");
 const migration = readdirSync(dir)
@@ -192,5 +196,47 @@ describe("agotado hoy", () => {
     await as("authenticated", "carlos@correo.com", () => db.query("update public.item_availability set available = true where item_id = 'gd-6'"));
     const final = await db.query<{ item_id: string; available: boolean }>("select item_id, available from public.item_availability order by item_id");
     expect(final.rows).toEqual([{ item_id: "gd-6", available: true }, { item_id: "gd-8", available: false }]);
+  });
+});
+
+describe("contrato servidor de la página ↔ create_order", () => {
+  // Lo que arma buildServerOrder debe ser aceptado tal cual por la función SQL (tipos, límites y checks).
+  const now = new Date("2026-12-01T16:00:00Z");
+  const dates = upcomingDeliveryDates(nowInZone(zonaHoraria, now));
+  const point = deliveryPoints[0];
+  const base = {
+    ...emptyDetails,
+    name: "Ana",
+    dayKey: dates.find((d) => point.weekdays.includes(d.weekday))!.key,
+    pointId: point.id,
+    payment: "transferencia" as const,
+  };
+
+  async function save(details: typeof base, lines: { id: string; quantity: number; split?: Record<string, number> }[]) {
+    const built = buildServerOrder({ lines, details }, now);
+    if (!built.ok) throw new Error(built.error);
+    const a = built.args;
+    const r = await as("service_role", null, () =>
+      db.query<{ out_number: number; out_total: number }>(
+        "select * from public.create_order($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)",
+        [a.p_source, a.p_payment_method, a.p_customer_name, a.p_note, a.p_delivery_day, a.p_delivery_point, a.p_delivery_is_other, a.p_cash_received, JSON.stringify(a.p_items)],
+      ),
+    );
+    return { row: r.rows[0], built };
+  }
+
+  it("un pedido normal se guarda y el total de la base coincide con el del servidor", async () => {
+    const { row, built } = await save(base, [{ id: "gd-6", quantity: 2, split: { dumpling: 3, gyoza: 3 } }, { id: "ex-salsa", quantity: 1 }]);
+    expect(row.out_total).toBe(built.total);
+  });
+
+  it("'otra ubicación' con el máximo de texto y nota larga cabe en los límites de la base", async () => {
+    const { row } = await save(
+      { ...base, pointId: OTHER_POINT_ID, otherPlace: "x".repeat(120), note: "n".repeat(300), name: "N".repeat(60) },
+      [{ id: "co-30", quantity: 99 }],
+    );
+    expect(row.out_total).toBe(99 * 345);
+    const saved = await db.query<{ delivery_is_other: boolean }>("select delivery_is_other from public.orders where number = $1 order by created_at desc limit 1", [row.out_number]);
+    expect(saved.rows[0].delivery_is_other).toBe(true);
   });
 });

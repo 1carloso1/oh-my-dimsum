@@ -55,10 +55,16 @@ describe("buildOrderMessage", () => {
     name: "Ana",
     delivery: "Jueves 10 dic, 3 a 5 pm",
     place: "Sam's Club (Guadalupe, Zac.)",
+    placeShort: "Sam's Club (Guadalupe, Zac.)",
     payment: "Efectivo",
     note: "",
     extraCost: false,
   };
+
+  it("con folio, lo incluye en el saludo", () => {
+    expect(buildOrderMessage(lines, 260, info, 12)).toContain("¡Hola! Quiero hacer este pedido *#12*");
+    expect(buildOrderMessage(lines, 260, info)).not.toContain("#");
+  });
 
   it("con datos de entrega, los pone ordenados antes del pedido", () => {
     const msg = buildOrderMessage(lines, 260, info);

@@ -5,7 +5,7 @@ import { datesForPoint, type DeliveryDate } from "@/lib/deliveryDates";
 
 export const emptyDetails: OrderDetails = { name: "", dayKey: "", pointId: "", otherPlace: "", payment: "", note: "" };
 
-export const limits = { name: 60, otherPlace: 160, note: 300 } as const;
+export const limits = { name: 60, otherPlace: 120, note: 300 } as const;
 
 export type DetailField = "name" | "dayKey" | "pointId" | "otherPlace" | "payment";
 export type DetailErrors = Partial<Record<DetailField, string>>;
@@ -47,6 +47,8 @@ export interface OrderMessageInfo {
   delivery: string;
   /** "Sam's Club (Guadalupe, Zac.)" o "Otra ubicación: … (sujeto a …)" */
   place: string;
+  /** Igual que `place` pero sin la aclaración de disponibilidad (es lo que se guarda en la base de datos). */
+  placeShort: string;
   payment: string;
   note: string;
   /** true con "otra ubicación": el total no incluye el costo extra. */
@@ -66,6 +68,7 @@ export function describeOrderInfo(details: OrderDetails, dates: DeliveryDate[]):
     place: other
       ? `${entregaOtra?.label ?? "Otra ubicación"}: ${details.otherPlace.trim()} (${entregaOtra?.detail ?? "por confirmar"})`
       : `${point!.label} (${point!.city})`,
+    placeShort: other ? `${entregaOtra?.label ?? "Otra ubicación"}: ${details.otherPlace.trim()}` : `${point!.label} (${point!.city})`,
     payment: paymentMethods.find((m) => m.id === details.payment)!.label,
     note: details.note.trim(),
     extraCost: other,

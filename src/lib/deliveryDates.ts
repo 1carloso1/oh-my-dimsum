@@ -1,6 +1,6 @@
 import type { DeliveryPoint, Entrega } from "@/types";
 import { capitalize } from "@/lib/utils";
-import { entregaAnticipacionDias, entregaFechasPorDia, entregas } from "@/lib/data/schedule";
+import { entregaAnticipacionDias, entregaFechasPorDia, entregas, zonaHoraria } from "@/lib/data/schedule";
 
 export interface DeliveryDate {
   /** "AAAA-MM-DD" en hora local. */
@@ -15,6 +15,25 @@ const weekdayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long" });
 const monthFmt = new Intl.DateTimeFormat("es-MX", { month: "short" });
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * La fecha y hora de `now` vistas en la zona horaria del negocio, como un Date "local" (para calcular días sin
+ * depender de la zona del navegador o del servidor, que en Vercel es UTC).
+ */
+export function nowInZone(timeZone: string = zonaHoraria, now: Date = new Date()): Date {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(now);
+  const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second"));
+}
 
 /**
  * Fechas de entrega que se ofrecen a partir de `now` (hora local del navegador): por cada día de entrega

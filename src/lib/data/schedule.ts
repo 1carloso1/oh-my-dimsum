@@ -42,6 +42,9 @@ export const entregaOtra: { label: string; detail: string } | null = {
   detail: "sujeto a disponibilidad y con costo extra",
 };
 
+/** Zona horaria del negocio: de aquí sale "hoy" para las fechas de entrega, sin importar dónde esté el cliente o el servidor. */
+export const zonaHoraria = "America/Mexico_City";
+
 /** Id de la opción "otra ubicación" en el selector del pedido. */
 export const OTHER_POINT_ID = "otro";
 

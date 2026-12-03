@@ -14,6 +14,7 @@ export const site: SiteConfig = {
     url: "https://oh-my-dimsum.vercel.app",
   whatsappNumber: "524922007299",
   showTestimonials: true,
+  registrarPedidos: true,
 };
 
 export const navLinks: NavLink[] = [

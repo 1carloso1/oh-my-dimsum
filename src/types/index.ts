@@ -9,6 +9,11 @@ export interface SiteConfig {
   whatsappNumber: string;
   /** Mostrar la sección de testimonios (solo con testimonios reales aprobados, ver A7). */
   showTestimonials: boolean;
+  /**
+   * Guardar cada pedido de la web en la base de datos (Supabase) y mostrarle al cliente su folio antes de abrir WhatsApp.
+   * En false (o si el servidor no lo logra) el pedido se envía directo por WhatsApp, como antes.
+   */
+  registrarPedidos: boolean;
 }
 
 export interface NavLink {
