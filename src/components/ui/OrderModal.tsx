@@ -6,7 +6,8 @@ import { useOrderSubmit } from "@/hooks/useOrderSubmit";
 import { site } from "@/lib/data/site";
 import { formatMXN } from "@/lib/utils";
 import { buildOrderMessage, buildWhatsAppLink } from "@/lib/services/whatsappLink";
-import { nowInZone, upcomingDeliveryDates, type DeliveryDate } from "@/lib/deliveryDates";
+import { useLocalSale } from "@/hooks/useLocalSale";
+import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
 import { describeOrderInfo, validateDetails } from "@/lib/orderDetails";
 import { ButtonLink, buttonClass } from "./Button";
 import { DeliveryForm } from "./DeliveryForm";
@@ -34,7 +35,10 @@ export function OrderModal() {
   const noteId = useId();
   const formRef = useRef<HTMLDivElement>(null);
   // Fechas calculadas en el navegador (no en el servidor) y al abrir, para que "hoy" siempre sea el de hoy.
-  const [dates, setDates] = useState<DeliveryDate[]>([]);
+  // Si hay venta local activa hoy (se empieza desde el panel), también se ofrece pedir para hoy.
+  const [now, setNow] = useState<Date | null>(null);
+  const { sale: localSale, refresh: refreshLocalSale } = useLocalSale(isOpen);
+  const dates = useMemo(() => (now ? deliveryDatesFor(now, localSale) : []), [now, localSale]);
   // Los errores solo se muestran después de intentar enviar.
   const [showErrors, setShowErrors] = useState(false);
 
@@ -81,7 +85,7 @@ export function OrderModal() {
   };
 
   useEffect(() => {
-    if (isOpen) setDates(upcomingDeliveryDates(nowInZone()));
+    if (isOpen) setNow(nowInZone());
     else {
       setShowErrors(false);
       resetSubmit();
@@ -91,10 +95,11 @@ export function OrderModal() {
   // Si el servidor rechazó el pedido por la fecha, se recalculan las fechas y se muestran los avisos.
   useEffect(() => {
     if (submitState.status === "rejected" && submitState.fields) {
-      setDates(upcomingDeliveryDates(nowInZone()));
+      setNow(nowInZone());
+      refreshLocalSale();
       setShowErrors(true);
     }
-  }, [submitState]);
+  }, [submitState, refreshLocalSale]);
 
   // Si falta algo, muestra los avisos y lleva el foco al primer campo con error.
   const showMissing = () => {
@@ -224,6 +229,7 @@ export function OrderModal() {
                     details={details}
                     onChange={setDetails}
                     dates={dates}
+                    localSale={localSale && dates.some((d) => d.special) ? localSale : null}
                     errors={showErrors ? errors : {}}
                   />
                 </div>

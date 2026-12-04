@@ -1,7 +1,7 @@
 import type { OrderDetails, PaymentMethod } from "@/types";
 import { paymentMethods } from "@/lib/data/payments";
-import { OTHER_POINT_ID, deliveryPoints, entregaOtra } from "@/lib/data/schedule";
-import { datesForPoint, type DeliveryDate } from "@/lib/deliveryDates";
+import { LOCAL_POINT_ID, OTHER_POINT_ID, deliveryPoints, entregaOtra, entregaVentaLocal } from "@/lib/data/schedule";
+import { datesForPointId, type DeliveryDate } from "@/lib/deliveryDates";
 
 export const emptyDetails: OrderDetails = { name: "", dayKey: "", pointId: "", otherPlace: "", payment: "", note: "" };
 
@@ -14,9 +14,12 @@ export type DetailErrors = Partial<Record<DetailField, string>>;
 export function validateDetails(details: OrderDetails, dates: DeliveryDate[]): DetailErrors {
   const errors: DetailErrors = {};
   if (details.name.trim().length < 2) errors.name = "Escribe tu nombre";
-  const point = deliveryPoints.find((p) => p.id === details.pointId);
-  if (!datesForPoint(dates, point).some((d) => d.key === details.dayKey)) errors.dayKey = "Elige un día de entrega";
-  const knownPoint = details.pointId === OTHER_POINT_ID || deliveryPoints.some((p) => p.id === details.pointId);
+  if (!datesForPointId(dates, details.pointId).some((d) => d.key === details.dayKey)) errors.dayKey = "Elige un día de entrega";
+  // "Recoger en la venta local" solo existe mientras hay venta local activa hoy
+  const knownPoint =
+    details.pointId === OTHER_POINT_ID ||
+    deliveryPoints.some((p) => p.id === details.pointId) ||
+    (details.pointId === LOCAL_POINT_ID && dates.some((d) => d.special));
   if (!knownPoint) errors.pointId = "Elige un punto de entrega";
   else if (details.pointId === OTHER_POINT_ID && details.otherPlace.trim().length < 3) {
     errors.otherPlace = "Escribe dónde te lo llevamos";
@@ -33,7 +36,8 @@ export function sanitizeDetails(raw: unknown): OrderDetails {
   return {
     name: text(r.name, limits.name),
     dayKey: /^\d{4}-\d{2}-\d{2}$/.test(text(r.dayKey, 10)) ? text(r.dayKey, 10) : "",
-    pointId: pointId === OTHER_POINT_ID || deliveryPoints.some((p) => p.id === pointId) ? pointId : "",
+    pointId:
+      pointId === OTHER_POINT_ID || pointId === LOCAL_POINT_ID || deliveryPoints.some((p) => p.id === pointId) ? pointId : "",
     otherPlace: text(r.otherPlace, limits.otherPlace),
     payment: paymentMethods.some((m) => m.id === r.payment) ? (r.payment as PaymentMethod) : "",
     note: text(r.note, limits.note),
@@ -60,15 +64,21 @@ export function describeOrderInfo(details: OrderDetails, dates: DeliveryDate[]):
   if (Object.keys(validateDetails(details, dates)).length > 0) return null;
   const date = dates.find((d) => d.key === details.dayKey)!;
   const other = details.pointId === OTHER_POINT_ID;
+  const local = details.pointId === LOCAL_POINT_ID;
   const point = deliveryPoints.find((p) => p.id === details.pointId);
+  // Hoy (venta local): el horario no es el fijo de los puntos, se acuerda por WhatsApp.
+  const noFixedHours = other || date.special !== undefined;
+  const localPlace = [entregaVentaLocal.label, date.special?.place].filter(Boolean).join(": ");
+  const placeShort = local
+    ? localPlace
+    : other
+      ? `${entregaOtra?.label ?? "Otra ubicación"}: ${details.otherPlace.trim()}`
+      : `${point!.label} (${point!.city})`;
   return {
     name: details.name.trim(),
-    // El horario fijo solo aplica a los puntos fijos; en otra ubicación se acuerda.
-    delivery: other ? `${date.label} (horario por confirmar)` : `${date.label}, ${point!.hours}`,
-    place: other
-      ? `${entregaOtra?.label ?? "Otra ubicación"}: ${details.otherPlace.trim()} (${entregaOtra?.detail ?? "por confirmar"})`
-      : `${point!.label} (${point!.city})`,
-    placeShort: other ? `${entregaOtra?.label ?? "Otra ubicación"}: ${details.otherPlace.trim()}` : `${point!.label} (${point!.city})`,
+    delivery: noFixedHours ? `${date.label} (horario por confirmar)` : `${date.label}, ${point!.hours}`,
+    place: other ? `${placeShort} (${entregaOtra?.detail ?? "por confirmar"})` : placeShort,
+    placeShort,
     payment: paymentMethods.find((m) => m.id === details.payment)!.label,
     note: details.note.trim(),
     extraCost: other,

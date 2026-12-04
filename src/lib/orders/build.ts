@@ -1,7 +1,8 @@
 import type { MenuItem } from "@/types";
 import { menu } from "@/lib/data/menu";
 import { zonaHoraria } from "@/lib/data/schedule";
-import { upcomingDeliveryDates, nowInZone } from "@/lib/deliveryDates";
+import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
+import type { LocalSaleDay } from "@/lib/localSale";
 import { describeOrderInfo, validateDetails, type DetailErrors, type OrderMessageInfo } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
 import { orderLimits } from "./limits";
@@ -79,13 +80,19 @@ export function toRpcItems(lines: ResolvedLine[]): CreateOrderArgs["p_items"] {
 
 /**
  * Pedido de la web: además de las líneas, el día debe ser una fecha de entrega vigente y los datos de entrega
- * completos. `now` es la hora real; las fechas se calculan en la zona horaria del negocio.
+ * completos. `now` es la hora real; las fechas se calculan en la zona horaria del negocio. Con `localSale` (venta
+ * local activa hoy) también vale pedir para HOY.
  */
-export function buildServerOrder(request: OrderRequest, now: Date = new Date(), items: MenuItem[] = allItems): BuildResult {
+export function buildServerOrder(
+  request: OrderRequest,
+  now: Date = new Date(),
+  items: MenuItem[] = allItems,
+  localSale: LocalSaleDay | null = null,
+): BuildResult {
   const resolved = resolveLines(request.lines, items);
   if (!resolved.ok) return resolved;
 
-  const dates = upcomingDeliveryDates(nowInZone(zonaHoraria, now));
+  const dates = deliveryDatesFor(nowInZone(zonaHoraria, now), localSale);
   const fields = validateDetails(request.details, dates);
   if (Object.keys(fields).length > 0) return { ok: false, error: "Faltan datos de entrega o ya no están vigentes.", fields };
   const info = describeOrderInfo(request.details, dates)!;

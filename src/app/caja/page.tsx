@@ -7,9 +7,11 @@ import { dateKey } from "@/lib/caja/sales";
 import { site } from "@/lib/data/site";
 import { zonaHoraria } from "@/lib/data/schedule";
 import { nowInZone } from "@/lib/deliveryDates";
+import { readLocalSaleStatus, type LocalSaleStaffReader } from "@/lib/orders/localSale";
 import { ordersSelect, parseOrderRows } from "@/lib/panel/orders";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
+import { LocalSaleControl } from "../panel/LocalSaleControl";
 import { CajaApp } from "./CajaApp";
 
 export const metadata: Metadata = {
@@ -26,7 +28,7 @@ export default async function CajaPage() {
 
   const supabase = await createClient();
   const today = dateKey(nowInZone(zonaHoraria));
-  const [{ data, error }, staffCheck] = await Promise.all([
+  const [{ data, error }, staffCheck, localSale] = await Promise.all([
     supabase
       .from("orders")
       .select(ordersSelect)
@@ -35,9 +37,10 @@ export default async function CajaPage() {
       .order("created_at", { ascending: false })
       .limit(300),
     supabase.rpc("is_staff"),
+    readLocalSaleStatus(supabase as unknown as LocalSaleStaffReader),
   ]);
   const sales = parseOrderRows(data);
-  const notStaff = staffCheck.data === false;
+    const notStaff = staffCheck.data === false;
 
   return (
     <main className="mx-auto min-h-dvh max-w-2xl bg-brand-bg px-5 py-6">
@@ -69,6 +72,10 @@ export default async function CajaPage() {
           No se pudieron cargar las ventas de hoy: {error.message}
         </p>
       )}
+
+      <div className="mt-4">
+        <LocalSaleControl status={localSale} />
+      </div>
 
       <CajaApp sales={sales} />
     </main>

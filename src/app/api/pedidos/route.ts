@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebOrder, type OrderApiResponse } from "@/lib/orders/createWebOrder";
+import { findActiveLocalSale, type LocalSaleReader } from "@/lib/orders/localSale";
 import { createRateLimiter } from "@/lib/orders/rateLimit";
 import { orderLimits } from "@/lib/orders/limits";
 import { site } from "@/lib/data/site";
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
       if (error) throw new Error(error.message);
       return (data ?? []).map((r) => r.item_id as string);
     },
+    findLocalSale: () => findActiveLocalSale(admin as unknown as LocalSaleReader),
     createOrder: async (args) => {
       const { data, error } = await admin.rpc("create_order", args);
       if (error) throw new Error(error.message);

@@ -22,9 +22,11 @@ import {
   parseTab,
   splitByTab,
 } from "@/lib/panel/orders";
+import { readLocalSaleStatus, type LocalSaleStaffReader } from "@/lib/orders/localSale";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
 import { AutoRefresh } from "./AutoRefresh";
+import { LocalSaleControl } from "./LocalSaleControl";
 import { OrderCard } from "./OrderCard";
 
 export const metadata: Metadata = {
@@ -54,11 +56,12 @@ export default async function PanelPage({
   // Se consulta con la sesión de la persona (no con la llave de servicio): las reglas de acceso de la base
   // deciden qué puede ver. Si su correo no está en la tabla `staff`, la base no le devuelve nada.
   const supabase = await createClient();
-  const [{ data, error }, staffCheck] = await Promise.all([
+  const [{ data, error }, staffCheck, localSale] = await Promise.all([
     supabase.from("orders").select(ordersSelect).order("created_at", { ascending: false }).limit(MAX_ORDERS),
     supabase.rpc("is_staff"),
+    readLocalSaleStatus(supabase as unknown as LocalSaleStaffReader),
   ]);
-  const allOrders = parseOrderRows(data);
+    const allOrders = parseOrderRows(data);
   // Cuántos pedidos activos hay de cada origen (para los contadores de las pestañas)
   const activeCount = (o: (typeof originTabs)[number]["id"]) =>
     filterByOrigin(allOrders, o).filter((x) => activeStatuses.includes(x.status)).length;
@@ -80,23 +83,27 @@ export default async function PanelPage({
             Sesión de <span className="font-semibold text-brand-cocoa">{user.email}</span>
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/inicio" className={buttonClass("outline")}>
             Inicio
           </Link>
-          <Link href="/panel/cierre" className={buttonClass("outline")}>
+          <Link href="/panel/cierre" className={buttonClass("outline", "whitespace-nowrap")}>
             Cierre del día
           </Link>
           <form action={signOut}>
-            <button type="submit" className={buttonClass("outline")}>
+            <button type="submit" className={buttonClass("outline", "whitespace-nowrap")}>
               Cerrar sesión
             </button>
           </form>
         </div>
       </header>
 
+      <div className="mt-6">
+        <LocalSaleControl status={localSale} />
+      </div>
+
       {/* Origen: pedidos de la página o ventas en persona */}
-      <nav aria-label="Origen de los pedidos" className="mt-6 flex flex-wrap gap-2">
+      <nav aria-label="Origen de los pedidos" className="mt-4 flex flex-wrap gap-2">
         {originTabs.map((o) => {
           const n = activeCount(o.id);
           return (

@@ -1,6 +1,9 @@
 import { orderLimits } from "./limits";
 import { buildServerOrder, type CreateOrderArgs } from "./build";
 import { parseOrderRequest } from "./payload";
+import { LOCAL_POINT_ID, zonaHoraria } from "@/lib/data/schedule";
+import { nowInZone } from "@/lib/deliveryDates";
+import type { LocalSaleDay } from "@/lib/localSale";
 import type { DetailErrors } from "@/lib/orderDetails";
 
 /** Dependencias externas, inyectadas para poder probar todo sin base de datos real. */
@@ -9,6 +12,8 @@ export interface CreateWebOrderDeps {
   createOrder: (args: CreateOrderArgs) => Promise<{ number: number; date: string; total: number }>;
   /** Ids de producto marcados "agotado hoy" entre los pedidos. Lanza si no se pudo consultar. */
   findUnavailable: (itemIds: string[]) => Promise<string[]>;
+  /** Venta local activa hoy (la que se empieza desde el panel), o null. Lanza si no se pudo consultar. */
+  findLocalSale?: () => Promise<LocalSaleDay | null>;
   now: () => Date;
 }
 
@@ -36,7 +41,22 @@ export async function createWebOrder(rawBody: string, deps: CreateWebOrderDeps):
   const parsed = parseOrderRequest(json);
   if (!parsed.ok) return { status: 400, body: { ok: false, code: "invalid", message: parsed.error } };
 
-  const built = buildServerOrder(parsed.value, deps.now());
+  // Solo se consulta si el pedido es para hoy o para recoger en la venta (el resto no la necesita).
+  const now = deps.now();
+  const today = nowInZone(zonaHoraria, now);
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const { pointId, dayKey } = parsed.value.details;
+  let localSale: LocalSaleDay | null = null;
+  if (deps.findLocalSale && (pointId === LOCAL_POINT_ID || dayKey === todayKey)) {
+    try {
+      localSale = await deps.findLocalSale();
+    } catch (error) {
+      // Sin poder confirmarla, se trata como apagada: el pedido para hoy se rechaza y el cliente puede elegir otro día.
+      console.error("No se pudo consultar la venta local:", error instanceof Error ? error.message : error);
+    }
+  }
+
+  const built = buildServerOrder(parsed.value, now, undefined, localSale);
   if (!built.ok) return { status: 400, body: { ok: false, code: "invalid", message: built.error, fields: built.fields } };
 
   try {

@@ -120,6 +120,19 @@ Desde **Pedidos → Cierre del día** (o el botón del inicio). Muestra, para el
 
 Qué día cuenta cada pedido: las ventas locales, el día en que se hicieron (se cobran en el momento); los pedidos en línea, el día en que se entregan. Es solo lectura: no cambia nada en la base. La lógica está en `src/lib/cierre/summary.ts`.
 
+### Venta local: pedidos en línea para hoy
+
+Los días que vendes en persona también puedes aceptar pedidos en línea **para hoy** (los dejan encargados y los recogen o los llevas a un punto al terminar). Se controla con un botón en **Pedidos** (y también en **Caja**):
+
+- **Empezar venta local:** pide el lugar donde vendes (opcional, ej. el nombre del bazar), la **zona** con la que se agrupa (Guadalupe, Zac. / Zacatecas, Zac. / Otra) y activa HOY. En la página, "Recoger en la venta local" aparece junto a los puntos de esa ciudad; con "Otra" aparece en el grupo **Otra**, donde también está "Otra ubicación" (así no parece que es de Zacatecas). Mientras esté activa, quien pide en la página ve la opción **"Recoger en la venta local"** (con tu lugar) y el día **"Hoy · Jueves 3 dic"** también para los puntos de siempre (Office Depot, Sam's Club, OXXO). Sin "Otra ubicación" para hoy. El horario no es el de siempre: el mensaje de WhatsApp dice "horario por confirmar".
+- **Terminar venta local:** apaga la opción de "hoy" (pide confirmación). Los pedidos ya hechos se conservan. Si se te olvida, se apaga sola al cambiar el día. Volver a empezarla el mismo día la reactiva.
+- Los pedidos para hoy entran como pedidos en línea con entrega hoy: aparecen en la **Cocina** bajo "Hoy · …", en **Pedidos** y en el **Cierre del día** de hoy. En el lugar se lee "Recoger en la venta local: …".
+- El servidor vuelve a validarlo: si el cliente tenía abierto el pedido cuando terminaste la venta local, no se guarda y la página le pide elegir otro día.
+
+**SQL (una sola vez cada uno, en orden):** Supabase → SQL Editor → pega `supabase/migrations/20261203180000_venta_local.sql` → Run, y después `supabase/migrations/20261203190000_venta_local_zona.sql` → Run (agrega la zona; mientras no lo corras todo funciona igual, solo que la venta local aparece en "Otra"). Crea la tabla `local_sale_days` (una fila por día; solo el personal la escribe y la página pública la lee a través del servidor, sin exponerla). Mientras no lo corras, el botón avisa que falta.
+
+Dónde se editan los textos ("Recoger en la venta local", el aviso del horario, "Hoy"): `entregaVentaLocal` en `src/lib/data/schedule.ts`.
+
 ## Dónde se edita cada cosa
 
 - Paleta y fuentes: `tailwind.config.ts` (única fuente de verdad) y `src/app/layout.tsx`.

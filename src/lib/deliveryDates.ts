@@ -1,6 +1,16 @@
 import type { DeliveryPoint, Entrega } from "@/types";
 import { capitalize } from "@/lib/utils";
-import { entregaAnticipacionDias, entregaFechasPorDia, entregas, zonaHoraria } from "@/lib/data/schedule";
+import {
+  LOCAL_POINT_ID,
+  OTHER_POINT_ID,
+  deliveryPoints,
+  entregaAnticipacionDias,
+  entregaFechasPorDia,
+  entregaVentaLocal,
+  entregas,
+  zonaHoraria,
+} from "@/lib/data/schedule";
+import type { LocalSaleDay } from "@/lib/localSale";
 
 export interface DeliveryDate {
   /** "AAAA-MM-DD" en hora local. */
@@ -9,12 +19,15 @@ export interface DeliveryDate {
   label: string;
   /** Día de la semana (0 = domingo … 6 = sábado). */
   weekday: number;
+  /** Solo en HOY cuando hay venta local activa: con el lugar donde se vende ("" si no se escribió). */
+  special?: { place: string };
 }
 
 const weekdayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long" });
 const monthFmt = new Intl.DateTimeFormat("es-MX", { month: "short" });
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /**
  * La fecha y hora de `now` vistas en la zona horaria del negocio, como un Date "local" (para calcular días sin
@@ -66,9 +79,33 @@ export function upcomingDeliveryDates(
 }
 
 /**
- * Fechas que aplican a un punto: solo las de sus días. Sin punto fijo (aún sin elegir u "otra ubicación")
- * se ofrecen todas.
+ * Fechas de entrega a ofrecer: las de siempre y, si hay venta local activa HOY, la fecha de hoy al principio.
+ * `now` ya viene en la zona horaria del negocio (ver `nowInZone`); una venta de otro día no se ofrece.
+ */
+export function deliveryDatesFor(now: Date, sale: LocalSaleDay | null): DeliveryDate[] {
+  const regular = upcomingDeliveryDates(now);
+  if (!sale || sale.day !== keyOf(now)) return regular;
+  const label = `${capitalize(weekdayFmt.format(now))} ${now.getDate()} ${monthFmt.format(now).replace(".", "")}`;
+  return [
+    { key: sale.day, label: `${entregaVentaLocal.dayPrefix} · ${label}`, weekday: now.getDay(), special: { place: sale.place } },
+    ...regular,
+  ];
+}
+
+/**
+ * Fechas que aplican a un punto: solo las de sus días, más hoy si hay venta local (aplica a cualquier punto, sea
+ * el día que sea). Sin punto fijo (aún sin elegir u "otra ubicación") se ofrecen todas.
  */
 export function datesForPoint(dates: DeliveryDate[], point: DeliveryPoint | undefined): DeliveryDate[] {
-  return point ? dates.filter((d) => point.weekdays.includes(d.weekday)) : dates;
+  return point ? dates.filter((d) => d.special || point.weekdays.includes(d.weekday)) : dates;
+}
+
+/**
+ * Fechas que aplican a la opción elegida en el selector: recoger en la venta local solo ofrece hoy; "otra ubicación"
+ * no ofrece hoy (necesita confirmarse con tiempo); un punto fijo, sus días más hoy; sin elegir, todas.
+ */
+export function datesForPointId(dates: DeliveryDate[], pointId: string): DeliveryDate[] {
+  if (pointId === LOCAL_POINT_ID) return dates.filter((d) => d.special);
+  if (pointId === OTHER_POINT_ID) return dates.filter((d) => !d.special);
+  return datesForPoint(dates, deliveryPoints.find((p) => p.id === pointId));
 }

@@ -11,9 +11,13 @@ import { nowInZone, upcomingDeliveryDates } from "@/lib/deliveryDates";
 import { emptyDetails } from "@/lib/orderDetails";
 
 const dir = join(process.cwd(), "supabase", "migrations");
-const migration = readdirSync(dir)
-  .filter((f) => f.endsWith("_pedidos.sql"))
-  .map((f) => readFileSync(join(dir, f), "utf8"))[0];
+const read = (suffix: string) =>
+  readdirSync(dir)
+    .filter((f) => f.endsWith(suffix))
+    .map((f) => readFileSync(join(dir, f), "utf8"))[0];
+const migration = read("_pedidos.sql");
+const ventaLocal = read("_venta_local.sql");
+const ventaLocalZona = read("_venta_local_zona.sql");
 
 const supabaseStub = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; -- como en Supabase, la llave de servicio salta las políticas
@@ -61,6 +65,10 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(supabaseStub);
   await db.exec(migration);
+  expect(ventaLocal, "no se encontró supabase/migrations/*_venta_local.sql").toBeTruthy();
+  await db.exec(ventaLocal);
+  expect(ventaLocalZona, "no se encontró supabase/migrations/*_venta_local_zona.sql").toBeTruthy();
+  await db.exec(ventaLocalZona);
   await db.exec("insert into public.staff (email) values ('carlos@correo.com')");
 }, 60_000);
 
@@ -268,5 +276,96 @@ describe("tiempo real (pantalla de cocina)", () => {
       "select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename",
     );
     expect(r.rows.map((x) => x.tablename)).toEqual(["order_items", "orders"]);
+  });
+});
+
+describe("venta local (pedidos en línea para hoy)", () => {
+  const day = "2026-12-03";
+
+  it("sin sesión no se lee ni se escribe", async () => {
+    await expect(as("anon", null, () => db.query("select * from public.local_sale_days"))).rejects.toThrow(/permission denied/);
+    await expect(
+      as("anon", null, () => db.query("insert into public.local_sale_days (day) values ('2026-12-10')")),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("con sesión pero fuera de `staff` no puede empezar una venta local", async () => {
+    await expect(
+      as("authenticated", "intruso@correo.com", () => db.query("insert into public.local_sale_days (day) values ($1)", [day])),
+    ).rejects.toThrow(/row-level security/);
+    const seen = await as("authenticated", "intruso@correo.com", () => db.query("select * from public.local_sale_days"));
+    expect(seen.rows).toHaveLength(0);
+  });
+
+  it("el personal empieza, ve y termina la venta local (el servidor la lee con la llave de servicio)", async () => {
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query(
+        `insert into public.local_sale_days (day, place, started_by) values ($1, 'Bazar Plaza', 'carlos@correo.com')
+         on conflict (day) do update set place = excluded.place, ended_at = null`,
+        [day],
+      ),
+    );
+    const active = await as("service_role", null, () =>
+      db.query<{ place: string }>("select place from public.local_sale_days where day = $1 and ended_at is null", [day]),
+    );
+    expect(active.rows).toEqual([{ place: "Bazar Plaza" }]);
+
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query("update public.local_sale_days set ended_at = now() where day = $1 and ended_at is null", [day]),
+    );
+    const after = await as("service_role", null, () =>
+      db.query("select * from public.local_sale_days where day = $1 and ended_at is null", [day]),
+    );
+    expect(after.rows).toHaveLength(0);
+
+    // Volver a empezar el mismo día la reactiva (la fila es la misma)
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query(
+        `insert into public.local_sale_days (day, place) values ($1, null)
+         on conflict (day) do update set place = excluded.place, ended_at = null`,
+        [day],
+      ),
+    );
+    const again = await as("service_role", null, () =>
+      db.query("select * from public.local_sale_days where day = $1 and ended_at is null", [day]),
+    );
+    expect(again.rows).toHaveLength(1);
+  });
+
+  it("el personal no puede borrar y el lugar tiene tope de 80 caracteres", async () => {
+    await expect(
+      as("authenticated", "carlos@correo.com", () => db.query("delete from public.local_sale_days")),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as("authenticated", "carlos@correo.com", () =>
+        db.query("insert into public.local_sale_days (day, place) values ('2026-12-11', $1)", ["x".repeat(81)]),
+      ),
+    ).rejects.toThrow(/check/);
+  });
+
+  it("la zona de la venta local es opcional, la escribe el personal y la lee el servidor", async () => {
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query(
+        `insert into public.local_sale_days (day, place, city) values ('2026-12-12', 'Bazar', 'Guadalupe, Zac.')
+         on conflict (day) do update set city = excluded.city, ended_at = null`,
+      ),
+    );
+    const seen = await as("service_role", null, () =>
+      db.query<{ city: string }>("select city from public.local_sale_days where day = '2026-12-12'"),
+    );
+    expect(seen.rows).toEqual([{ city: "Guadalupe, Zac." }]);
+    // Sin zona = "Otra"; el SQL de venta local de antes sigue funcionando sin mandarla
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query("insert into public.local_sale_days (day, place) values ('2026-12-13', 'Plaza')"),
+    );
+    const none = await as("service_role", null, () =>
+      db.query<{ city: string | null }>("select city from public.local_sale_days where day = '2026-12-13'"),
+    );
+    expect(none.rows).toEqual([{ city: null }]);
+    await expect(
+      as("authenticated", "carlos@correo.com", () =>
+        db.query("insert into public.local_sale_days (day, city) values ('2026-12-14', $1)", ["x".repeat(81)]),
+      ),
+    ).rejects.toThrow(/check/);
   });
 });

@@ -42,11 +42,37 @@ export const entregaOtra: { label: string; detail: string } | null = {
   detail: "sujeto a disponibilidad y con costo extra",
 };
 
+/** Zonas (ciudades) de los puntos de entrega, en el orden en que se muestran. */
+export const deliveryCities: string[] = [...new Set(entregas.flatMap((e) => e.zones.map((z) => z.city)))];
+
+/**
+ * Nombre del grupo para lo que no es de una zona fija: "Otra ubicación" y la venta local que no se marcó en ninguna zona.
+ * Así no parece que pertenecen a la última ciudad de la lista.
+ */
+export const OTHER_GROUP_LABEL = "Otra";
+
 /** Zona horaria del negocio: de aquí sale "hoy" para las fechas de entrega, sin importar dónde esté el cliente o el servidor. */
 export const zonaHoraria = "America/Mexico_City";
 
 /** Id de la opción "otra ubicación" en el selector del pedido. */
 export const OTHER_POINT_ID = "otro";
+
+/**
+ * Venta local: cuando se activa desde el panel, el pedido en línea puede ser para HOY, para recoger en la venta
+ * o en cualquiera de los puntos de entrega (el horario se confirma por WhatsApp). Aquí se editan los textos.
+ */
+export const LOCAL_POINT_ID = "venta-local";
+export const entregaVentaLocal = {
+  /** Opción de recoger donde se está vendiendo (se le agrega el lugar que se escribió al empezar). */
+  label: "Recoger en la venta local",
+  detail: "horario por confirmar por WhatsApp",
+  /** Antes de la fecha de hoy en el selector de día: "Hoy · Jueves 3 dic". */
+  dayPrefix: "Hoy",
+  /** Aviso bajo el día cuando se elige hoy. */
+  hoursNote: "Te confirmamos el horario por WhatsApp.",
+  /** "Otra ubicación" necesita confirmarse con tiempo: con hoy elegido se deshabilita y dice por qué. */
+  otherUnavailable: "No disponible para hoy. Elige otro día.",
+};
 
 /** Cuántos días antes se debe pedir: 1 = hasta el día anterior a la entrega (confirmado por el cliente). */
 export const entregaAnticipacionDias = 1;

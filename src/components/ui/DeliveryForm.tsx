@@ -3,8 +3,9 @@
 import { useId, type ReactNode } from "react";
 import type { OrderDetails } from "@/types";
 import { paymentMethods } from "@/lib/data/payments";
-import { OTHER_POINT_ID, deliveryPoints, entregaOtra } from "@/lib/data/schedule";
-import { datesForPoint, type DeliveryDate } from "@/lib/deliveryDates";
+import { LOCAL_POINT_ID, OTHER_GROUP_LABEL, OTHER_POINT_ID, deliveryPoints, entregaOtra, entregaVentaLocal } from "@/lib/data/schedule";
+import { datesForPointId, type DeliveryDate } from "@/lib/deliveryDates";
+import type { LocalSaleDay } from "@/lib/localSale";
 import { limits, type DetailErrors } from "@/lib/orderDetails";
 import { cn } from "@/lib/utils";
 
@@ -20,23 +21,42 @@ interface Props {
   dates: DeliveryDate[];
   /** Errores a mostrar (vacío hasta que el cliente intenta enviar). */
   errors: DetailErrors;
+  /** Venta local activa hoy: se ofrece recoger ahí y pedir para hoy. */
+  localSale?: LocalSaleDay | null;
 }
 
 /** Datos del pedido: nombre, día, punto de entrega, forma de pago y comentarios. */
-export function DeliveryForm({ details, onChange, dates, errors }: Props) {
+export function DeliveryForm({ details, onChange, dates, errors, localSale = null }: Props) {
   const id = useId();
   // Cada punto fijo ofrece solo sus días y su horario (lib/data/schedule.ts).
   const point = deliveryPoints.find((p) => p.id === details.pointId);
-  const dayOptions = datesForPoint(dates, point);
+  const dayOptions = datesForPointId(dates, details.pointId);
+  const selectedDate = dayOptions.find((d) => d.key === details.dayKey);
+  const otherDisabled = Boolean(selectedDate?.special) && details.pointId !== OTHER_POINT_ID;
   const selectPoint = (pointId: string) => {
-    const next = datesForPoint(dates, deliveryPoints.find((p) => p.id === pointId));
-    // Si el día elegido no aplica al nuevo punto, se limpia para que el cliente elija otro.
-    onChange({ pointId, ...(next.some((d) => d.key === details.dayKey) ? {} : { dayKey: "" }) });
+    const next = datesForPointId(dates, pointId);
+    // Si el día elegido no aplica a la nueva opción se limpia (o, si solo hay un día posible, se elige solo).
+    const keep = next.some((d) => d.key === details.dayKey);
+    onChange({ pointId, ...(keep ? {} : { dayKey: next.length === 1 ? next[0].key : "" }) });
   };
   const byCity = deliveryPoints.reduce<Record<string, typeof deliveryPoints>>((acc, p) => {
     (acc[p.city] ??= []).push(p);
     return acc;
   }, {});
+
+  // La venta local va en el grupo de su zona; sin zona (o de una zona que ya no existe) va en "Otra"
+  const localCity = localSale && byCity[localSale.city ?? ""] ? (localSale.city ?? "") : "";
+  const localCard = localSale && (
+    <RadioCard
+      name={`${id}-point`}
+      checked={details.pointId === LOCAL_POINT_ID}
+      onChange={() => selectPoint(LOCAL_POINT_ID)}
+      describedBy={errors.pointId ? `${id}-point-err` : undefined}
+      detail={[localSale.place, entregaVentaLocal.detail].filter(Boolean).join(" · ")}
+    >
+      {entregaVentaLocal.label}
+    </RadioCard>
+  );
 
   return (
     <div className="space-y-6 pb-4 pt-2">
@@ -68,6 +88,7 @@ export function DeliveryForm({ details, onChange, dates, errors }: Props) {
             <div key={city}>
               <p className="mb-1.5 text-base font-semibold text-brand-cocoaMuted">{city}</p>
               <div className="space-y-2">
+                {localCity === city && localCard}
                 {points.map((p, i) => (
                   <RadioCard
                     key={p.id}
@@ -84,39 +105,50 @@ export function DeliveryForm({ details, onChange, dates, errors }: Props) {
             </div>
           ))}
 
-          {entregaOtra && (
+          {/* "Otra": lo que no es de una zona fija (venta local sin zona y otra ubicación) */}
+          {((localCard && !localCity) || entregaOtra) && (
             <div>
-              <RadioCard
-                name={`${id}-point`}
-                checked={details.pointId === OTHER_POINT_ID}
-                onChange={() => selectPoint(OTHER_POINT_ID)}
-                describedBy={errors.pointId ? `${id}-point-err` : undefined}
-                detail={entregaOtra.detail}
-              >
-                {entregaOtra.label}
-              </RadioCard>
-              {details.pointId === OTHER_POINT_ID && (
-                <div className="mt-2 pl-1">
-                  <label htmlFor={`${id}-other`} className="block text-base font-semibold text-brand-cocoa">
-                    ¿Dónde te lo llevamos?
-                  </label>
-                  <input
-                    id={`${id}-other`}
-                    type="text"
-                    maxLength={limits.otherPlace}
-                    value={details.otherPlace}
-                    onChange={(e) => onChange({ otherPlace: e.target.value })}
-                    aria-invalid={errors.otherPlace ? true : undefined}
-                    aria-describedby={`${id}-other-help${errors.otherPlace ? ` ${id}-other-err` : ""}`}
-                    placeholder="Dirección o referencia"
-                    className={cn("mt-1.5", inputClass, errors.otherPlace ? "border-brand-berryText" : "border-brand-blush")}
-                  />
-                  <FieldError id={`${id}-other-err`}>{errors.otherPlace}</FieldError>
-                  <p id={`${id}-other-help`} className="mt-2 text-base text-brand-cocoaMuted">
-                    Te confirmamos por WhatsApp si es posible y cuánto cuesta el envío antes de preparar tu pedido.
-                  </p>
-                </div>
-              )}
+              <p className="mb-1.5 text-base font-semibold text-brand-cocoaMuted">{OTHER_GROUP_LABEL}</p>
+              <div className="space-y-2">
+                {!localCity && localCard}
+                {entregaOtra && (
+                  <div>
+                    <RadioCard
+                      name={`${id}-point`}
+                      checked={details.pointId === OTHER_POINT_ID}
+                      onChange={() => selectPoint(OTHER_POINT_ID)}
+                      describedBy={errors.pointId ? `${id}-point-err` : undefined}
+                      // Hoy (venta local) no aplica a otra ubicación: se deshabilita mientras esté elegido el día de hoy.
+                      disabled={otherDisabled}
+                      detail={otherDisabled ? entregaVentaLocal.otherUnavailable : entregaOtra.detail}
+                    >
+                      {entregaOtra.label}
+                    </RadioCard>
+                    {details.pointId === OTHER_POINT_ID && (
+                      <div className="mt-2 pl-1">
+                        <label htmlFor={`${id}-other`} className="block text-base font-semibold text-brand-cocoa">
+                          ¿Dónde te lo llevamos?
+                        </label>
+                        <input
+                          id={`${id}-other`}
+                          type="text"
+                          maxLength={limits.otherPlace}
+                          value={details.otherPlace}
+                          onChange={(e) => onChange({ otherPlace: e.target.value })}
+                          aria-invalid={errors.otherPlace ? true : undefined}
+                          aria-describedby={`${id}-other-help${errors.otherPlace ? ` ${id}-other-err` : ""}`}
+                          placeholder="Dirección o referencia"
+                          className={cn("mt-1.5", inputClass, errors.otherPlace ? "border-brand-berryText" : "border-brand-blush")}
+                        />
+                        <FieldError id={`${id}-other-err`}>{errors.otherPlace}</FieldError>
+                        <p id={`${id}-other-help`} className="mt-2 text-base text-brand-cocoaMuted">
+                          Te confirmamos por WhatsApp si es posible y cuánto cuesta el envío antes de preparar tu pedido.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -144,7 +176,11 @@ export function DeliveryForm({ details, onChange, dates, errors }: Props) {
             ))}
           </div>
         )}
-        {point && <p className="mt-2 text-base text-brand-cocoaMuted">Entregas de {point.hours}.</p>}
+        {selectedDate?.special ? (
+          <p className="mt-2 text-base text-brand-cocoaMuted">{entregaVentaLocal.hoursNote}</p>
+        ) : (
+          point && <p className="mt-2 text-base text-brand-cocoaMuted">Entregas de {point.hours}.</p>
+        )}
         <FieldError id={`${id}-day-err`}>{errors.dayKey}</FieldError>
       </fieldset>
 
@@ -232,11 +268,21 @@ function Pill({ name, checked, onChange, children, invalid, describedBy }: Choic
 }
 
 /** Opción en forma de tarjeta con radio visible (puntos de entrega). */
-function RadioCard({ name, checked, onChange, children, detail, invalid, describedBy }: ChoiceProps & { detail?: string }) {
+function RadioCard({
+  name,
+  checked,
+  onChange,
+  children,
+  detail,
+  invalid,
+  describedBy,
+  disabled = false,
+}: ChoiceProps & { detail?: string; disabled?: boolean }) {
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3 transition-colors duration-150",
+        "flex items-start gap-3 rounded-2xl border-2 px-4 py-3 transition-colors duration-150",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-cocoa",
         checked ? "border-brand-berry bg-brand-blush/25" : "border-brand-blush bg-white hover:bg-white/70",
       )}
@@ -246,6 +292,7 @@ function RadioCard({ name, checked, onChange, children, detail, invalid, describ
         name={name}
         checked={checked}
         onChange={onChange}
+        disabled={disabled}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
         className="mt-1 h-5 w-5 shrink-0 accent-brand-berry"
