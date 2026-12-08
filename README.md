@@ -19,7 +19,9 @@ El número de WhatsApp, el nombre y la URL del sitio se editan en `src/lib/data/
 | `npm run typecheck` | Revisa tipos de TypeScript |
 | `npm test` | Pruebas (menú, entregas, pedido, mensaje de WhatsApp, acceso y reglas de la base de datos) |
 | `npm run build` | Compilación de producción |
-| `npm run optimize:images -- --dry` | Simula cuánto bajaría el peso de las imágenes de `public/` (sin el `--dry` las reemplaza) |
+| `npm run optimize:images -- --dry` | Simula qué haría con las imágenes de `public/` (no escribe nada) |
+| `npm run optimize:images` | Convierte los `.jpg` nuevos a `.webp` (y **borra** esos `.jpg`) y aligera los `.webp` (ver "Fotos nuevas") |
+| `npm run optimize:images -- --conservar` | Igual, pero deja los `.jpg` donde están |
 
 Antes de subir cambios: `npm run typecheck`, `npm test` y `npm run build`.
 
@@ -139,7 +141,35 @@ Dónde se editan los textos ("Recoger en la venta local", el aviso del horario, 
 - Contenido del cliente: `src/lib/data/` (site, products, menu, process, testimonials, faqs, socials).
 - Mensaje de WhatsApp y pedido: `src/lib/services/whatsappLink.ts`; estado del pedido en `src/hooks/useOrder.tsx`.
 - Menú: `src/lib/data/menu.ts`. Cada producto necesita un `id` único (minúsculas, números y guiones); `npm test` lo verifica.
-- Imágenes nuevas: agregarlas a `public/` y correr `npm run optimize:images`.
+- Fotos nuevas: ver la sección siguiente.
+
+## Fotos nuevas (paso a paso)
+
+Las fotos viven en `public/productos/`, ordenadas por carpeta:
+
+| Carpeta | Qué lleva |
+| --- | --- |
+| `public/productos/platos/` | Platos y rollos (hoja "Platos y rollos" del menú) |
+| `public/productos/paquetes/` | Paquetes |
+| `public/productos/congelados/` | Congelados |
+| `public/productos/procesos/` | Fotos de "Cómo lo hacemos" |
+| `public/productos/reseñas/` | Fotos de las reseñas |
+| `public/brand/` | Logo, mascota e ilustraciones |
+
+**Las del menú** (platos, paquetes, congelados, extras) van **cuadradas de 1000×1000**: el marco del menú es 1:1 y la foto se recorta para llenarlo, así que cuadradas no pierden nada.
+
+1. **Copia la foto** (`.jpg` o `.webp`) a su carpeta. Nombres sin espacios ni acentos, en minúsculas y con guiones (`plato-6-piezas.jpg`).
+2. **Simula** (opcional): `npm run optimize:images -- --dry`
+3. **Convierte y aligera**: `npm run optimize:images`.
+   - Convierte cada `.jpg` a `.webp` con el mismo nombre, lo deja a 1000 px de lado (las reseñas a 1600 px) y **borra el `.jpg`** para que no se suba al repositorio. Si quieres conservarlos: `npm run optimize:images -- --conservar` (guarda aparte los originales que quieras, porque aquí se borran).
+   - Por cada foto nueva imprime una línea lista para pegar, por ejemplo `src: "/productos/platos/plato-6-piezas.webp", width: 1000, height: 1000,`.
+   - Si ya existe un `.webp` con ese nombre no lo pisa: cámbiale el nombre a la foto nueva o borra el viejo.
+4. **Agrégala al código** con esa línea y su `alt` (qué se ve en la foto):
+   - Menú: `photos` de la hoja en `src/lib/data/menuSheets.ts`. Se muestran en el orden del arreglo. Si en el recorte se pierde algo importante, agrega `position: "center top"`.
+   - "Lo que preparamos": `src/lib/data/products.ts`.
+5. **Revisa** antes de subir: `npm test` (avisa si el código apunta a una foto que no existe, por ejemplo después de mover una carpeta, o si el `width`/`height` no coincide con la foto real), `npm run typecheck` y `npm run build`.
+
+Si mueves o renombras una foto, actualiza su `src` en el código: `npm test` dice cuál ruta quedó rota.
 
 ## Pendientes
 
@@ -151,7 +181,7 @@ grep -rn "PENDIENTE" src/lib/data
 
 - Confirmar el número de WhatsApp en `site.whatsappNumber` (`src/lib/data/site.ts`).
 - Testimonios: reemplazar por reales aprobados o `site.showTestimonials = false`.
-- Fotos de producto: agregar en `public/productos/` y el campo `image` en `products.ts`.
+- Fotos de producto: ver "Fotos nuevas (paso a paso)".
 - Mapa: `mapsEmbedUrl` y `href` de Maps en `socials.ts`.
 
 ## Nota para el sandbox de Claude

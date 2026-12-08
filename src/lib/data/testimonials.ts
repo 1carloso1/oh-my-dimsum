@@ -17,7 +17,7 @@ export const testimonios: Testimonio[] = [
     author: "Carlos O.",
     detail: "Paquete de 12 piezas y 3 rollos",
     foto: {
-      src: "/productos/reseña-3.webp",
+      src: "/productos/reseñas/reseña-1.webp",
       alt: "Tazón con un gato detras",
       width: 1000, 
       height: 1000,
@@ -30,7 +30,7 @@ export const testimonios: Testimonio[] = [
     author: "Erick",
     detail: "Dumplings y gyozas",
     foto: {
-      src: "/productos/reseña-2.webp",
+      src: "/productos/reseñas/reseña-2.webp",
       alt: "Tazón cerrado con dumplings, rollitos y salsa",
       width: 927,
       height: 1000,
@@ -43,7 +43,7 @@ export const testimonios: Testimonio[] = [
     author: "Fernanda R.",
     detail: "Varios platos para compartir",
     foto: {
-      src: "/productos/producto-2.webp",
+      src: "/productos/reseñas/reseña-3.webp",
       alt: "Tazon visto desde cerca",
       width: 975,
       height: 1000,

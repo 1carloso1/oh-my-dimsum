@@ -18,15 +18,27 @@ export const menuSheets: MenuSheet[] = [
     categoryIds: ["gyozas-dumplings", "rollos"],
     photos: [
       {
-        src: "/productos/producto-5.webp",
-        alt: "Tazón visto desde arriba con dumplings, gyozas, rollitos primavera y salsa",
+        src: "/productos/platos/plato-1.webp",
+        alt: "",
         width: 1000,
         height: 1000,
       },
       {
-        src: "/productos/producto-1.webp",
+        src: "/productos/platos/plato-2.webp",
         alt: "Tazón de dumplings con verdura, ajonjolí, cebollín y salsa",
-        width: 577,
+        width: 1000,
+        height: 1000,
+      },
+      {
+        src: "/productos/platos/plato-3.webp",
+        alt: "",
+        width: 1000,
+        height: 1000,
+      },
+      {
+        src: "/productos/platos/plato-4.webp",
+        alt: "Tazón de dumplings con verdura, ajonjolí, cebollín y salsa",
+        width: 1000,
         height: 1000,
       },
     ],
@@ -37,15 +49,15 @@ export const menuSheets: MenuSheet[] = [
     categoryIds: ["paquetes-rollitos", "paquetes-arroz"],
     photos: [
       {
-        src: "/productos/producto-6.webp",
+        src: "/productos/paquetes/paquete-1.webp",
         alt: "Tazón cerrado con etiqueta de Oh My Dimsum!, dumplings, rollitos y salsa",
-        width: 927,
+        width: 1000,
         height: 1000,
       },
       {
-        src: "/productos/producto-2.webp",
+        src: "/productos/paquetes/paquete-2.webp",
         alt: "Varios tazones cerrados con etiqueta rosa de Oh My Dimsum! y tenedor",
-        width: 975,
+        width: 1000,
         height: 1000,
       },
     ],
