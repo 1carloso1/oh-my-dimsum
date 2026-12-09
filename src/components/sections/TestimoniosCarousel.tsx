@@ -21,13 +21,13 @@ const arrow =
  */
 type Phase = "idle" | "armed" | "shown" | "done";
 
-const ENTRADA_MS = 1200; // lo que tarda la entrada escalonada; pasado ese tiempo se quitan los retrasos
+const ENTRADA_MS = 1500; // lo que tarda la entrada escalonada; pasado ese tiempo se quitan los retrasos
 
 const entrada =
-  "[&>li]:transition-[opacity,transform] [&>li]:duration-500 [&>li]:ease-[cubic-bezier(0.34,1.56,0.64,1)] " +
-  "[&>li:nth-child(2)]:[transition-delay:120ms] [&>li:nth-child(n+3)]:[transition-delay:240ms]";
+  "[&>li]:transition-[opacity,transform] [&>li]:duration-700 [&>li]:ease-[cubic-bezier(0.34,1.56,0.64,1)] " +
+  "[&>li:nth-child(2)]:[transition-delay:300ms] [&>li:nth-child(n+3)]:[transition-delay:600ms]";
 const levantar =
-  "[&>li]:transition-transform [&>li]:duration-200 md:[&>li]:hover:-translate-y-1 motion-reduce:[&>li]:hover:translate-y-0";
+  "[&>li]:transition-transform [&>li]:duration-200 md:[&>li:hover]:-translate-y-1 motion-reduce:[&>li:hover]:translate-y-0";
 
 export function TestimoniosCarousel({ label, children }: { label: string; children: ReactNode }) {
   const { ref, canPrev, canNext, thumb, prev, next } = useCarousel<HTMLUListElement>();

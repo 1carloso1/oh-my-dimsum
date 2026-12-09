@@ -3,6 +3,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { menuFallbackPhoto, menuSheets } from "./menuSheets";
+import { procesoFoto } from "./process";
+import { testimonios } from "./testimonials";
 
 /**
  * Cuida las fotos: si mueves una foto de carpeta o la renombras y el código sigue apuntando a la ruta vieja,
@@ -40,8 +42,13 @@ describe("fotos del sitio", () => {
     ).toEqual([]);
   });
 
-  it("las fotos del menú declaran las proporciones reales (si no, se ven deformes o cortadas)", async () => {
-    const photos = [...menuSheets.flatMap((s) => s.photos ?? []), menuFallbackPhoto];
+  it("las fotos declaran las proporciones reales (si no, se ven deformes o cortadas)", async () => {
+    const photos = [
+      ...menuSheets.flatMap((s) => s.photos ?? []),
+      menuFallbackPhoto,
+      ...testimonios.flatMap((t) => (t.foto ? [t.foto] : [])),
+      ...(procesoFoto ? [procesoFoto] : []),
+    ];
     for (const p of photos) {
       const file = join(publicDir, p.src);
       if (!existsSync(file)) continue; // ya lo avisa la prueba anterior
@@ -50,7 +57,7 @@ describe("fotos del sitio", () => {
       const actual = real.width! / real.height!;
       expect(
         Math.abs(declared - actual) < 0.01,
-        `${p.src}: en menuSheets dice ${p.width}×${p.height} pero la foto mide ${real.width}×${real.height}`,
+        `${p.src}: el código dice ${p.width}×${p.height} pero la foto mide ${real.width}×${real.height}`,
       ).toBe(true);
     }
   });

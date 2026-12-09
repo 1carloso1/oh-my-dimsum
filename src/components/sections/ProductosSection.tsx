@@ -18,11 +18,13 @@ export function ProductosSection() {
           />
         </div>
 
-        <div className="mt-10">
-          <PhotoCarousel fotos={galeria} label="Fotos de nuestros platillos" />
-        </div>
+        {galeria.length > 0 && (
+          <div className="mt-10">
+            <PhotoCarousel fotos={galeria} label="Fotos de nuestros platillos" />
+          </div>
+        )}
 
-        <ul className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-8">
+        <ul className={`${galeria.length > 0 ? "mt-14" : "mt-10"} grid gap-10 sm:grid-cols-3 sm:gap-8`}>
           {productos.map((p) => (
             <li key={p.id} className="text-center sm:text-left">
               {p.image && (

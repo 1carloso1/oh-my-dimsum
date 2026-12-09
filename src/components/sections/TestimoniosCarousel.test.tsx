@@ -108,10 +108,10 @@ describe("TestimoniosCarousel", () => {
       expect(screen.getByRole("list").className).not.toContain("[&>li]:opacity-0");
 
       act(() => {
-        vi.advanceTimersByTime(1300);
+        vi.advanceTimersByTime(1600);
       });
       expect(raiz.getAttribute("data-phase")).toBe("done");
-      expect(screen.getByRole("list").className).toContain("hover:-translate-y-1");
+      expect(screen.getByRole("list").className).toContain("[&>li:hover]:-translate-y-1");
     });
   });
 });

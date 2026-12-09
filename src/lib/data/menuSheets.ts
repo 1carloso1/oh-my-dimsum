@@ -19,25 +19,25 @@ export const menuSheets: MenuSheet[] = [
     photos: [
       {
         src: "/productos/platos/plato-1.webp",
-        alt: "",
+        alt: "Tazón en la mano con arroz y ajonjolí negro, verdura y dumplings",
         width: 1000,
         height: 1000,
       },
       {
         src: "/productos/platos/plato-2.webp",
-        alt: "Tazón de dumplings con verdura, ajonjolí, cebollín y salsa",
+        alt: "Dumpling levantado con palillos sobre un tazón con arroz, verdura y salsa",
         width: 1000,
         height: 1000,
       },
       {
         src: "/productos/platos/plato-3.webp",
-        alt: "",
+        alt: "Tazón de dumplings con verdura, cebollín y ajonjolí sobre una mesa de madera",
         width: 1000,
         height: 1000,
       },
       {
         src: "/productos/platos/plato-4.webp",
-        alt: "Tazón de dumplings con verdura, ajonjolí, cebollín y salsa",
+        alt: "Tazón visto desde arriba con dumplings, cebollín, ajonjolí y salsa",
         width: 1000,
         height: 1000,
       },
@@ -50,13 +50,13 @@ export const menuSheets: MenuSheet[] = [
     photos: [
       {
         src: "/productos/paquetes/paquete-1.webp",
-        alt: "Tazón cerrado con etiqueta de Oh My Dimsum!, dumplings, rollitos y salsa",
+        alt: "Varios tazones cerrados con etiqueta rosa de Oh My Dimsum!",
         width: 1000,
         height: 1000,
       },
       {
         src: "/productos/paquetes/paquete-2.webp",
-        alt: "Varios tazones cerrados con etiqueta rosa de Oh My Dimsum! y tenedor",
+        alt: "Tazón abierto con dumplings, un rollito primavera, cebollín y salsa",
         width: 1000,
         height: 1000,
       },

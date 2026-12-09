@@ -23,43 +23,11 @@ export const productos: Producto[] = [
   },
 ];
 
-// Fotos reales del cliente. Se muestran en este orden; para agregar una, sumar el archivo en
-// /public/productos/ (WebP, ~1000 px de alto) y una entrada aquí con su tamaño real.
-export const galeria: FotoProducto[] = [
-  {
-    src: "/productos/producto-5.webp",
-    alt: "Tazón visto desde arriba con dumplings, gyozas, rollitos primavera y salsa",
-    width: 1000,
-    height: 1000,
-  },
-  {
-    src: "/productos/producto-4.webp",
-    alt: "Dumplings y rollitos primavera dorados con salsa, sobre fondo azul",
-    width: 577,
-    height: 1000,
-  },
-  {
-    src: "/productos/producto-1.webp",
-    alt: "Tazón lleno de dumplings con cebollín, ajonjolí y salsa",
-    width: 577,
-    height: 1000,
-  },
-  {
-    src: "/productos/producto-3.webp",
-    alt: "Pedido sellado con la etiqueta de Oh My Dimsum!, sostenido frente a un helecho",
-    width: 577,
-    height: 1000,
-  },
-  {
-    src: "/productos/producto-6.webp",
-    alt: "Tazón cerrado con etiqueta de Oh My Dimsum!, dumplings, rollitos y salsa",
-    width: 927,
-    height: 1000,
-  },
-  {
-    src: "/productos/reseña-1.webp",
-    alt: "Pedido visto desde cerca!",
-    width: 975,
-    height: 1000,
-  },
-];
+// Galería de "Lo que preparamos" (carrusel). Se muestran en este orden; para agregar una, sumar el archivo en
+// /public/productos/ (WebP, 1000 px de lado) y una entrada aquí con su tamaño real. Si el arreglo está vacío, el
+// carrusel no se muestra (la sección queda con las ilustraciones y los textos).
+// Ahora está vacía a propósito: las rutas anteriores (/productos/producto-N.webp) ya no existen desde que las fotos
+// se ordenaron en carpetas, y las fotos nuevas ya salen en el menú. Conviene usar aquí fotos DISTINTAS a las del menú
+// (por ejemplo, un acercamiento de cada tipo: dumpling, gyoza y rollito).
+export const galeria: FotoProducto[] = [];
+
