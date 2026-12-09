@@ -18,7 +18,7 @@ export const testimonios: Testimonio[] = [
     detail: "Paquete de 12 piezas y 3 rollos",
     foto: {
       src: "/productos/reseñas/reseña-1.webp",
-      alt: "Tazón con un gato detras",
+      alt: "",
       width: 1000, 
       height: 1000,
     },
@@ -31,8 +31,8 @@ export const testimonios: Testimonio[] = [
     detail: "Dumplings y gyozas",
     foto: {
       src: "/productos/reseñas/reseña-2.webp",
-      alt: "Tazón cerrado con dumplings, rollitos y salsa",
-      width: 927,
+      alt: "",
+      width: 1000,
       height: 1000,
     },
     esEjemplo: false,
@@ -44,8 +44,34 @@ export const testimonios: Testimonio[] = [
     detail: "Varios platos para compartir",
     foto: {
       src: "/productos/reseñas/reseña-3.webp",
-      alt: "Tazon visto desde cerca",
-      width: 975,
+      alt: "",
+      width: 1000,
+      height: 1000,
+    },
+    esEjemplo: false,
+  },
+    {
+    quote:
+      "Las gyozas son deliciosas, la base crujiente y el relleno jugoso le dan un sabor único.",
+    author: "Roberto Castañeda",
+    detail: "Paquete de gyozas",
+    foto: {
+      src: "/productos/reseñas/reseña-4.webp",
+      alt: "",
+      width: 1000,
+      height: 1000,
+    },
+    esEjemplo: false,
+  },
+  {
+    quote:
+      "Pedi un paquete de 12 piezas y cada bocado fue una delicia, la entrega fue puntual y el empaque muy bonito. Sin duda volveré a pedir.",
+    author: "Norma L.",
+    detail: "Paquete de 12 piezas",
+    foto: {
+      src: "/productos/reseñas/reseña-5.webp",
+      alt: "",
+      width: 1000,
       height: 1000,
     },
     esEjemplo: false,

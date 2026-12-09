@@ -57,6 +57,20 @@ const config: Config = {
           "30%": { opacity: "0.7" },
           "100%": { transform: "translateY(-28px) scale(1.15)", opacity: "0" },
         },
+        // "Cómo lo hacemos": la foto se revela de arriba hacia abajo y el rodillo baja por su borde (misma duración y
+        // curva, para que vayan juntos); el rodillo se desvanece al llegar abajo
+        unroll: {
+          "0%": { clipPath: "inset(0 -1rem 100% -1rem)" },
+          "100%": { clipPath: "inset(0 -1rem -1rem -1rem)" },
+        },
+        pinRoll: {
+          "0%": { top: "0%" },
+          "100%": { top: "100%" },
+        },
+        pinFade: {
+          "0%, 85%": { opacity: "1" },
+          "100%": { opacity: "0" },
+        },
         pop: {
           "0%": { transform: "scale(1)" },
           "50%": { transform: "scale(1.18)" },
@@ -85,6 +99,8 @@ const config: Config = {
       animation: {
         steam: "steam 2.6s ease-out infinite",
         pop: "pop 220ms ease-out",
+        unroll: "unroll 1100ms ease-in-out both",
+        "pin-roll": "pinRoll 1100ms ease-in-out both, pinFade 1100ms linear both",
         "toast-in": "toastIn 380ms ease-out",
         drain: "drain 3500ms linear forwards",
         "sheet-next": "sheetNext 320ms ease-out",
