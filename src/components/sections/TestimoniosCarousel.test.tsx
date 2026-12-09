@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TestimoniosCarousel } from "./TestimoniosCarousel";
 
 const scrollBy = vi.fn();
+let reducirMovimiento = true;
+let observadores: Array<(entries: { isIntersecting: boolean }[]) => void> = [];
 
 beforeEach(() => {
+  reducirMovimiento = true;
+  observadores = [];
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        observadores.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -15,7 +29,7 @@ beforeEach(() => {
     },
   );
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduce"),
+    matches: reducirMovimiento && query.includes("reduce"),
     media: query,
     addEventListener() {},
     removeEventListener() {},
@@ -65,5 +79,39 @@ describe("TestimoniosCarousel", () => {
     expect(scrollBy).toHaveBeenCalledTimes(1);
     const arg = scrollBy.mock.calls[0][0];
     expect(arg.behavior).toBe("auto");
+  });
+
+  it("con 'reducir movimiento' las tarjetas quedan visibles desde el inicio (sin ocultarlas)", () => {
+    const { container } = renderCarousel();
+    expect(container.firstElementChild?.getAttribute("data-phase")).toBe("idle");
+    expect(screen.getByRole("list").className).not.toContain("opacity-0");
+  });
+
+  describe("entrada escalonada", () => {
+    beforeEach(() => {
+      reducirMovimiento = false;
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("las tarjetas esperan ocultas, entran al llegar a la sección y luego se libera el hover", () => {
+      const { container } = renderCarousel();
+      const raiz = container.firstElementChild as HTMLElement;
+      expect(raiz.getAttribute("data-phase")).toBe("armed");
+      expect(screen.getByRole("list").className).toContain("[&>li]:opacity-0");
+
+      act(() => observadores.forEach((cb) => cb([{ isIntersecting: false }])));
+      expect(raiz.getAttribute("data-phase")).toBe("armed");
+
+      act(() => observadores.forEach((cb) => cb([{ isIntersecting: true }])));
+      expect(raiz.getAttribute("data-phase")).toBe("shown");
+      expect(screen.getByRole("list").className).not.toContain("[&>li]:opacity-0");
+
+      act(() => {
+        vi.advanceTimersByTime(1300);
+      });
+      expect(raiz.getAttribute("data-phase")).toBe("done");
+      expect(screen.getByRole("list").className).toContain("hover:-translate-y-1");
+    });
   });
 });
