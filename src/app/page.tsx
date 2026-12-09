@@ -8,6 +8,7 @@ import { ProcesoSection } from "@/components/sections/ProcesoSection";
 import { TestimoniosSection } from "@/components/sections/TestimoniosSection";
 import { FAQSection } from "@/components/sections/FAQSection";
 import { ContactoSection } from "@/components/sections/ContactoSection";
+import { MascotaBorde } from "@/components/ui/MascotaBorde";
 import { OrderBar } from "@/components/ui/OrderBar";
 import { OrderModal } from "@/components/ui/OrderModal";
 import { PlateBuilderModal } from "@/components/ui/PlateBuilderModal";
@@ -20,10 +21,12 @@ export default function Home() {
       <main>
         <HeroSection />
         <ProductosSection />
+        <MascotaBorde id="menu" />
         <MenuSection />
         <ProcesoSection />
         <TestimoniosSection />
         <FAQSection />
+        <MascotaBorde id="contacto" />
         <ContactoSection />
       </main>
       <Footer />
