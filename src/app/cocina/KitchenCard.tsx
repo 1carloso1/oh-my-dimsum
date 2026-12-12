@@ -1,6 +1,6 @@
 import { describeItemSplit } from "@/lib/cocina/queue";
 import { formatMXN } from "@/lib/utils";
-import { activeStatuses, formatDay, formatTime, isLocal, paymentLabel, type OrderRow } from "@/lib/panel/orders";
+import { activeStatuses, formatDay, formatTime, isLocal, paymentLabel, sourceLabel, type OrderRow } from "@/lib/panel/orders";
 import { DeliveryTimer } from "../panel/DeliveryTimer";
 import { KitchenActions } from "./KitchenActions";
 
@@ -32,7 +32,7 @@ export function KitchenCard({ order, showPayment = false }: { order: OrderRow; s
             {order.status === "nueva" ? "Nueva" : order.status === "preparando" ? "Preparando" : "Lista"}
           </span>
           <p className="mt-1 text-base text-brand-cocoaMuted">
-            {local ? "Venta local" : "En línea"} · {formatTime(order.createdAt)}
+            {sourceLabel(order)} · {formatTime(order.createdAt)}
           </p>
         </div>
       </div>

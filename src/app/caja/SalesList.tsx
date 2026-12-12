@@ -11,6 +11,7 @@ import {
   isLocal,
   originTabs,
   paymentLabel,
+  sourceLabel,
   statusLabels,
   type Origin,
   type OrderRow,
@@ -106,7 +107,7 @@ function SaleCard({ order: o }: { order: OrderRow }) {
         <div>
           <p className="font-display text-2xl font-bold leading-none text-brand-cocoa">#{o.number}</p>
           <p className="mt-1 text-sm text-brand-cocoaMuted">
-            {isLocal(o) ? "Venta local" : "En línea"} · {formatTime(o.createdAt)}
+            {sourceLabel(o)} · {formatTime(o.createdAt)}
             {o.customerName && ` · ${o.customerName}`}
           </p>
         </div>

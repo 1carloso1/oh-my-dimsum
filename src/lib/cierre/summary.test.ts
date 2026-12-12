@@ -92,6 +92,25 @@ describe("summarizeClosing", () => {
   it("separa venta local y en línea", () => {
     expect(c.byOrigin.local).toEqual({ count: 3, total: 590 });
     expect(c.byOrigin.online).toEqual({ count: 1, total: 90 });
+    expect(c.byOrigin.whatsapp).toEqual({ count: 0, total: 0 });
+  });
+
+  it("los pedidos de WhatsApp cuentan el día de entrega y van dentro de 'en línea' (con su propio subtotal)", () => {
+    const wa = order({
+      source: "whatsapp",
+      orderDate: "2026-12-01",
+      deliveryDay: day,
+      total: 210,
+      customerName: "Luis",
+      paymentMethod: "transferencia",
+      paymentStatus: "pendiente",
+    });
+    expect(businessDay(wa)).toBe(day);
+    const closing = summarizeClosing([...orders, wa], day);
+    expect(closing.byOrigin.whatsapp).toEqual({ count: 1, total: 210 });
+    expect(closing.byOrigin.online).toEqual({ count: 2, total: 90 + 210 });
+    expect(closing.byOrigin.local).toEqual({ count: 3, total: 590 });
+    expect(closing.total).toBe(c.total + 210);
   });
 
   it("cuenta las piezas por tipo según el reparto y la cantidad", () => {

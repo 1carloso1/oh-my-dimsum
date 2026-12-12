@@ -1,3 +1,5 @@
+import { DeliveryTimesProvider } from "@/hooks/useDeliveryTimes";
+import { loadDeliveryTimes } from "@/lib/deliveryTimesServer";
 import { OrderProvider } from "@/hooks/useOrder";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -14,20 +16,25 @@ import { OrderModal } from "@/components/ui/OrderModal";
 import { PlateBuilderModal } from "@/components/ui/PlateBuilderModal";
 import { WhatsAppFloat } from "@/components/ui/WhatsAppFloat";
 
-export default function Home() {
+// La página se arma de nuevo cada minuto para reflejar los horarios del panel (y al guardarlos, al instante).
+export const revalidate = 60;
+
+export default async function Home() {
+  const times = await loadDeliveryTimes();
   return (
+    <DeliveryTimesProvider times={times}>
     <OrderProvider>
       <Navbar />
       <main>
-        <HeroSection />
+        <HeroSection times={times} />
         <ProductosSection />
         <MascotaBorde id="menu" />
         <MenuSection />
         <ProcesoSection />
         <TestimoniosSection />
-        <FAQSection />
+        <FAQSection times={times} />
         <MascotaBorde id="contacto" />
-        <ContactoSection />
+        <ContactoSection times={times} />
       </main>
       <Footer />
       <OrderBar />
@@ -35,6 +42,7 @@ export default function Home() {
       <PlateBuilderModal />
       <WhatsAppFloat />
     </OrderProvider>
+    </DeliveryTimesProvider>
   );
 }
   

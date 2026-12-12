@@ -7,6 +7,7 @@ import { site } from "@/lib/data/site";
 import { formatMXN } from "@/lib/utils";
 import { buildOrderMessage, buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { useLocalSale } from "@/hooks/useLocalSale";
+import { useDeliveryTimes } from "@/hooks/useDeliveryTimes";
 import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
 import { describeOrderInfo, validateDetails } from "@/lib/orderDetails";
 import { ButtonLink, buttonClass } from "./Button";
@@ -59,7 +60,8 @@ export function OrderModal() {
   }, [isOpen]);
 
   const errors = useMemo(() => validateDetails(details, dates), [details, dates]);
-  const info = describeOrderInfo(details, dates);
+  const times = useDeliveryTimes();
+  const info = describeOrderInfo(details, dates, times);
   const href = info ? buildWhatsAppLink(buildOrderMessage(lines, totalPrice, info)) : "";
 
   // Con el registro activo el pedido se guarda primero (y de ahí sale el folio); el WhatsApp se abre con un clic aparte.

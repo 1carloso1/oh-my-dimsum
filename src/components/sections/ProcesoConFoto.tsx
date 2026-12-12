@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 type Phase = "idle" | "armed" | "shown";
 
 const circle =
-  "grid h-16 w-16 shrink-0 place-items-center rounded-full bg-brand-rose font-display text-3xl font-bold text-white ring-[6px] ring-brand-blush ring-offset-4 ring-offset-brand-bg";
+  "grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-rose font-display text-2xl font-bold text-white ring-[5px] ring-brand-blush ring-offset-[3px] ring-offset-brand-bg sm:h-16 sm:w-16 sm:text-3xl sm:ring-[6px] sm:ring-offset-4";
 
 /** Rodillo de cocina dibujado en los colores de la marca (decorativo). */
 function RollingPin({ className }: { className?: string }) {
@@ -65,7 +65,7 @@ export function ProcesoConFoto({ foto, etiqueta, pasos }: Props) {
   const delay = (ms: number) => (phase === "shown" ? { transitionDelay: `${ms}ms` } : undefined);
 
   return (
-    <div ref={ref} data-phase={phase} className="mt-14 grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+    <div ref={ref} data-phase={phase} className="mt-10 grid items-center gap-8 sm:mt-14 sm:gap-10 lg:grid-cols-2 lg:gap-16">
       <div className="mx-auto w-full max-w-md lg:max-w-none">
         <div className="relative">
           {/* Base rosa desplazada detrás de la foto (se revela igual que la foto) */}
@@ -142,8 +142,8 @@ export function ProcesoConFoto({ foto, etiqueta, pasos }: Props) {
               {i + 1}
             </span>
             <div className="pt-1">
-              <h3 className="font-display text-2xl font-bold text-brand-cocoa">{paso.title}</h3>
-              <p className="mt-1 max-w-md text-lg leading-relaxed text-brand-cocoaMuted">{paso.description}</p>
+              <h3 className="font-display text-xl font-bold text-brand-cocoa sm:text-2xl">{paso.title}</h3>
+              <p className="mt-1 max-w-md text-base leading-relaxed sm:text-lg text-brand-cocoaMuted">{paso.description}</p>
             </div>
           </li>
         ))}

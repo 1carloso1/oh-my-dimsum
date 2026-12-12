@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildServerOrder } from "@/lib/orders/build";
 import { buildCajaOrder } from "@/lib/orders/caja";
+import { buildWhatsappOrder } from "@/lib/orders/whatsapp";
 import { deliveryPoints, OTHER_POINT_ID, zonaHoraria } from "@/lib/data/schedule";
 import { nowInZone, upcomingDeliveryDates } from "@/lib/deliveryDates";
 import { emptyDetails } from "@/lib/orderDetails";
@@ -18,6 +19,9 @@ const read = (suffix: string) =>
 const migration = read("_pedidos.sql");
 const ventaLocal = read("_venta_local.sql");
 const ventaLocalZona = read("_venta_local_zona.sql");
+const pedidosWhatsapp = read("_pedidos_whatsapp.sql");
+const horariosEntrega = read("_horarios_entrega.sql");
+const notificaciones = read("_notificaciones.sql");
 
 const supabaseStub = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; -- como en Supabase, la llave de servicio salta las políticas
@@ -69,6 +73,12 @@ beforeAll(async () => {
   await db.exec(ventaLocal);
   expect(ventaLocalZona, "no se encontró supabase/migrations/*_venta_local_zona.sql").toBeTruthy();
   await db.exec(ventaLocalZona);
+  expect(pedidosWhatsapp, "no se encontró supabase/migrations/*_pedidos_whatsapp.sql").toBeTruthy();
+  await db.exec(pedidosWhatsapp);
+  expect(horariosEntrega, "no se encontró supabase/migrations/*_horarios_entrega.sql").toBeTruthy();
+  await db.exec(horariosEntrega);
+  expect(notificaciones, "no se encontró supabase/migrations/*_notificaciones.sql").toBeTruthy();
+  await db.exec(notificaciones);
   await db.exec("insert into public.staff (email) values ('carlos@correo.com')");
 }, 60_000);
 
@@ -365,6 +375,164 @@ describe("venta local (pedidos en línea para hoy)", () => {
     await expect(
       as("authenticated", "carlos@correo.com", () =>
         db.query("insert into public.local_sale_days (day, city) values ('2026-12-14', $1)", ["x".repeat(81)]),
+      ),
+    ).rejects.toThrow(/check/);
+  });
+});
+
+describe("pedidos de WhatsApp (capturados en la caja)", () => {
+  const now = new Date("2026-12-01T16:00:00Z");
+  const dates = upcomingDeliveryDates(nowInZone(zonaHoraria, now));
+  const point = deliveryPoints[0];
+  const details = {
+    ...emptyDetails,
+    name: "Luis",
+    dayKey: dates.find((d) => point.weekdays.includes(d.weekday))!.key,
+    pointId: point.id,
+    payment: "efectivo" as const,
+  };
+
+  it("lo que arma buildWhatsappOrder se guarda con el origen 'whatsapp' y cumple los checks", async () => {
+    const built = buildWhatsappOrder({ kind: "whatsapp", lines: [{ id: "gd-6", quantity: 2, split: { dumpling: 3, gyoza: 3 } }], details }, now);
+    if (!built.ok) throw new Error(built.error);
+    const a = built.args;
+    const r = await as("service_role", null, () =>
+      db.query<{ out_id: string; out_total: number }>(
+        "select * from public.create_order($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)",
+        [a.p_source, a.p_payment_method, a.p_customer_name, a.p_note, a.p_delivery_day, a.p_delivery_point, a.p_delivery_is_other, a.p_cash_received, JSON.stringify(a.p_items)],
+      ),
+    );
+    expect(r.rows[0].out_total).toBe(250);
+    const saved = await db.query<{ source: string; customer_name: string; delivery_day: string; cash_received: number | null }>(
+      "select source, customer_name, to_char(delivery_day, 'YYYY-MM-DD') as delivery_day, cash_received from public.orders where id = $1",
+      [r.rows[0].out_id],
+    );
+    expect(saved.rows[0]).toEqual({ source: "whatsapp", customer_name: "Luis", delivery_day: details.dayKey, cash_received: null });
+  });
+
+  it("un pedido de WhatsApp exige nombre, día y punto de entrega (como uno de la web)", async () => {
+    await expect(createOrder({ source: "whatsapp", name: "", day: null, point: null })).rejects.toThrow();
+    await expect(createOrder({ source: "whatsapp", name: "Luis", day: null, point: "Sam's Club (Guadalupe, Zac.)" })).rejects.toThrow();
+    await expect(createOrder({ source: "whatsapp", name: "Luis", day: "2026-12-10", point: null })).rejects.toThrow();
+  });
+
+  it("sigue rechazando orígenes desconocidos y la venta de caja sigue sin pedir entrega", async () => {
+    await expect(createOrder({ source: "telegram" })).rejects.toThrow();
+    const caja = await createOrder({ source: "caja", name: "", day: null, point: null, pay: "efectivo" });
+    expect(caja.rows[0].out_total).toBe(340);
+  });
+});
+
+describe("horarios de entrega por punto", () => {
+  const point = "guadalupe-zac-sam-s-club";
+
+  it("el personal guarda, cambia y quita la hora de siempre; la base la regresa como HH:MM:SS", async () => {
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query("insert into public.delivery_point_times (point_id, at, updated_by) values ($1, '15:00', 'carlos@correo.com')", [point]),
+    );
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query("update public.delivery_point_times set at = '15:30' where point_id = $1", [point]),
+    );
+    const rows = await as("authenticated", "carlos@correo.com", () =>
+      db.query<{ at: string }>("select at from public.delivery_point_times where point_id = $1", [point]),
+    );
+    expect(rows.rows[0].at).toBe("15:30:00");
+    await as("authenticated", "carlos@correo.com", () =>
+      db.query("delete from public.delivery_point_times where point_id = $1", [point]),
+    );
+    const after = await as("authenticated", "carlos@correo.com", () => db.query("select * from public.delivery_point_times"));
+    expect(after.rows).toHaveLength(0);
+  });
+
+  it("el ajuste de un día es único por día y punto (se actualiza, no se duplica)", async () => {
+    const up = (at: string) =>
+      as("authenticated", "carlos@correo.com", () =>
+        db.query(
+          `insert into public.delivery_day_times (day, point_id, at) values ('2026-12-17', $1, $2)
+           on conflict (day, point_id) do update set at = excluded.at`,
+          [point, at],
+        ),
+      );
+    await up("16:00");
+    await up("17:00");
+    const rows = await as("authenticated", "carlos@correo.com", () => db.query<{ at: string }>("select at from public.delivery_day_times"));
+    expect(rows.rows).toEqual([{ at: "17:00:00" }]);
+  });
+
+  it("anónimos y gente fuera de `staff` no leen ni escriben; el servidor sí lee", async () => {
+    await expect(as("anon", null, () => db.query("select * from public.delivery_point_times"))).rejects.toThrow(/permission denied/);
+    await expect(
+      as("anon", null, () => db.query("insert into public.delivery_point_times (point_id, at) values ($1, '10:00')", [point])),
+    ).rejects.toThrow(/permission denied/);
+    // Con sesión pero fuera de la tabla staff: las reglas lo dejan sin filas y sin poder escribir
+    const ajeno = await as("authenticated", "otro@correo.com", () => db.query("select * from public.delivery_day_times"));
+    expect(ajeno.rows).toHaveLength(0);
+    await expect(
+      as("authenticated", "otro@correo.com", () =>
+        db.query("insert into public.delivery_point_times (point_id, at) values ($1, '10:00')", [point]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    const server = await as("service_role", null, () => db.query("select * from public.delivery_day_times"));
+    expect(server.rows).toHaveLength(1);
+  });
+
+  it("rechaza ids de punto demasiado largos", async () => {
+    await expect(
+      as("authenticated", "carlos@correo.com", () =>
+        db.query("insert into public.delivery_point_times (point_id, at) values ($1, '10:00')", ["x".repeat(81)]),
+      ),
+    ).rejects.toThrow(/check/);
+  });
+});
+
+describe("notificaciones push", () => {
+  const endpoint = "https://fcm.googleapis.com/fcm/send/abc123def456ghi789";
+  const keys = ["BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u", "tBHItJI5svbpez7KI4CCXg"];
+
+  it("el personal da de alta y quita su dispositivo; volver a darlo de alta no lo duplica", async () => {
+    const insert = () =>
+      as("authenticated", "carlos@correo.com", () =>
+        db.query(
+          `insert into public.push_subscriptions (endpoint, p256dh, auth, user_email) values ($1,$2,$3,'carlos@correo.com')
+           on conflict (endpoint) do update set p256dh = excluded.p256dh`,
+          [endpoint, ...keys],
+        ),
+      );
+    await insert();
+    await insert();
+    const rows = await as("authenticated", "carlos@correo.com", () => db.query("select * from public.push_subscriptions"));
+    expect(rows.rows).toHaveLength(1);
+    await as("authenticated", "carlos@correo.com", () => db.query("delete from public.push_subscriptions where endpoint = $1", [endpoint]));
+    expect((await as("service_role", null, () => db.query("select * from public.push_subscriptions"))).rows).toHaveLength(0);
+  });
+
+  it("anónimos y gente fuera de `staff` no ven ni dan de alta dispositivos", async () => {
+    await expect(as("anon", null, () => db.query("select * from public.push_subscriptions"))).rejects.toThrow(/permission denied/);
+    await expect(
+      as("authenticated", "otro@correo.com", () =>
+        db.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ($1,$2,$3)", [endpoint, ...keys]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("la bitácora de avisos solo la usa el servidor y no deja repetir una clave", async () => {
+    await as("service_role", null, () => db.query("insert into public.push_log (key) values ('recordatorio:2026-12-12:sams:15:00')"));
+    await expect(
+      as("service_role", null, () => db.query("insert into public.push_log (key) values ('recordatorio:2026-12-12:sams:15:00')")),
+    ).rejects.toThrow(/duplicate key/);
+    const ignorado = await as("service_role", null, () =>
+      db.query("insert into public.push_log (key) values ('recordatorio:2026-12-12:sams:15:00') on conflict (key) do nothing returning key"),
+    );
+    expect(ignorado.rows).toHaveLength(0);
+    for (const role of ["anon", "authenticated"] as const) {
+      await expect(as(role, "carlos@correo.com", () => db.query("select * from public.push_log"))).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("rechaza endpoints y llaves absurdas", async () => {
+    await expect(
+      as("authenticated", "carlos@correo.com", () =>
+        db.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ($1,$2,$3)", ["https://x/" + "a".repeat(1001), ...keys]),
       ),
     ).rejects.toThrow(/check/);
   });

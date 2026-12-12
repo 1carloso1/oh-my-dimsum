@@ -1,16 +1,17 @@
 import Image from "next/image";
 import { hero, site } from "@/lib/data/site";
-import { entregasLabel, entregasResumenLista } from "@/lib/data/schedule";
+import { entregas, entregasLabel } from "@/lib/data/schedule";
+import { noTimes, resumenConHoras, type DeliveryTimes } from "@/lib/deliveryTimes";
 import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { ButtonLink } from "@/components/ui/Button";
 import { ClockIcon, MapPinIcon, WhatsAppIcon } from "@/components/ui/Icons";
 
-export function HeroSection() {
+export function HeroSection({ times = noTimes }: { times?: DeliveryTimes }) {
   return (
     <section id="inicio" className="relative overflow-hidden bg-brand-cream">
-      <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6 lg:pb-32 lg:pt-16">
+      <div className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-12 pt-6 sm:gap-10 sm:px-8 sm:pb-24 sm:pt-10 lg:grid-cols-[1.05fr_1fr] lg:gap-6 lg:pb-32 lg:pt-16">
         {/* Logo como vaporera: anillos concéntricos (como en el logo) + vapor */}
-        <div className="relative mx-auto aspect-square w-[min(78vw,300px)] sm:w-[360px] lg:order-2 lg:w-[480px]">
+        <div className="relative mx-auto aspect-square w-[min(56vw,220px)] sm:w-[360px] lg:order-2 lg:w-[480px]">
           <div
             aria-hidden="true"
             className="absolute -inset-[18%] rounded-full [background:repeating-radial-gradient(circle,transparent_0_26px,rgba(221,87,97,0.16)_26px_28px)] [mask-image:radial-gradient(circle,black_45%,transparent_72%)]"
@@ -29,7 +30,7 @@ export function HeroSection() {
             alt={`Logo de ${site.name}: dos dumplings sonrientes con palillos`}
             fill
             priority
-            sizes="(min-width: 1024px) 480px, (min-width: 640px) 360px, 78vw"
+            sizes="(min-width: 1024px) 480px, (min-width: 640px) 360px, 56vw"
             className="relative object-contain drop-shadow-[0_14px_0_rgba(221,87,97,0.18)]"
           />
         </div>
@@ -39,25 +40,25 @@ export function HeroSection() {
             <MapPinIcon className="h-4 w-4 text-brand-berryText" />
             {site.city}
           </p>
-          <h1 className="mt-5 font-display text-5xl font-bold leading-[0.98] tracking-tight text-brand-cocoa sm:text-6xl lg:text-7xl">
+          <h1 className="mt-4 font-display text-4xl font-bold leading-[1] tracking-tight text-brand-cocoa sm:mt-5 sm:text-6xl lg:text-7xl">
             {hero.title}
           </h1>
-          <p className="mx-auto mt-6 max-w-xl text-xl leading-relaxed text-brand-cocoaMuted lg:mx-0">{hero.intro}</p>
-          <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center lg:justify-start">
+          <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed sm:mt-6 sm:text-xl text-brand-cocoaMuted lg:mx-0">{hero.intro}</p>
+          <div className="mt-6 flex flex-col items-center gap-3 sm:mt-8 sm:gap-4 sm:flex-row sm:justify-center lg:justify-start">
             <ButtonLink href={buildWhatsAppLink()} icon={<WhatsAppIcon className="h-5 w-5" />}>
               {hero.ctaLabel}
             </ButtonLink>
             <a
               href={hero.secondaryHref}
-              className="font-display text-lg font-semibold text-brand-berryText underline decoration-2 underline-offset-4 hover:decoration-brand-rose focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
+              className="font-display text-base font-semibold text-brand-berryText underline sm:text-lg decoration-2 underline-offset-4 hover:decoration-brand-rose focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
             >
               {hero.secondaryLabel}
             </a>
           </div>
-          <p className="mt-6 text-balance text-center text-lg text-brand-cocoaMuted lg:text-left">
+          <p className="mt-4 text-balance text-center text-base text-brand-cocoaMuted sm:mt-6 sm:text-lg lg:text-left">
             <ClockIcon className="mr-2 inline-block h-5 w-5 -translate-y-px align-middle text-brand-berryText" />
             <span className="font-semibold text-brand-cocoa">{entregasLabel}</span>{" "}
-            {entregasResumenLista().map((resumen, i, todos) => (
+            {resumenConHoras(entregas, times).map((resumen, i, todos) => (
               <span key={resumen}>
                 {resumen}
                 {i < todos.length - 1 && " · "}

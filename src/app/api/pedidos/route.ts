@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebOrder, type OrderApiResponse } from "@/lib/orders/createWebOrder";
 import { findActiveLocalSale, type LocalSaleReader } from "@/lib/orders/localSale";
 import { createRateLimiter } from "@/lib/orders/rateLimit";
 import { orderLimits } from "@/lib/orders/limits";
 import { site } from "@/lib/data/site";
+import { notifyNewOrder } from "@/lib/push/server";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
       return (data ?? []).map((r) => r.item_id as string);
     },
     findLocalSale: () => findActiveLocalSale(admin as unknown as LocalSaleReader),
+    // El aviso al personal se manda después de responder al cliente (sin hacerlo esperar)
+    onCreated: (order) => after(() => notifyNewOrder(order)),
     createOrder: async (args) => {
       const { data, error } = await admin.rpc("create_order", args);
       if (error) throw new Error(error.message);

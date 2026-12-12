@@ -74,6 +74,12 @@ describe("describeOrderInfo", () => {
     expect(info.extraCost).toBe(false);
   });
 
+  it("con la hora del punto capturada en el panel, el mensaje dice a qué hora (y el ajuste del día gana)", () => {
+    const times = { defaults: { [punto.id]: "15:00" }, days: { "2026-12-05": { [punto.id]: "16:30" } } };
+    expect(describeOrderInfo(completo, dates, times)!.delivery).toBe("Sábado 5 dic, a las 4:30 pm");
+    expect(describeOrderInfo({ ...completo, dayKey: "2026-12-03" }, dates, times)!.delivery).toBe("Jueves 3 dic, a las 3:00 pm");
+  });
+
   it("en otra ubicación: sin horario fijo, con aviso de disponibilidad y costo extra", () => {
     const info = describeOrderInfo({ ...completo, pointId: "otro", otherPlace: "Calle Hidalgo 12" }, dates)!;
     expect(info.delivery).toBe("Sábado 5 dic (horario por confirmar)");

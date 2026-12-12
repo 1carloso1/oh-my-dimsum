@@ -60,7 +60,13 @@ export interface Closing {
   cash: number;
   transferConfirmed: number;
   transferPending: number;
-  byOrigin: { local: { count: number; total: number }; online: { count: number; total: number } };
+  byOrigin: {
+    local: { count: number; total: number };
+    /** Todo lo que no es venta local: los pedidos de la página y los de WhatsApp. */
+    online: { count: number; total: number };
+    /** De los pedidos en línea, cuántos se capturaron por WhatsApp (ya están incluidos en `online`). */
+    whatsapp: { count: number; total: number };
+  };
   /** Lo que se preparó: piezas por tipo y el resto de productos. */
   production: ProductionSummary;
   totalPieces: number;
@@ -77,6 +83,7 @@ export function summarizeClosing(orders: OrderRow[], day: string, topLimit = 5):
   const sum = (list: OrderRow[]) => list.reduce((s, o) => s + o.total, 0);
   const production = summarizeProduction(counted);
   const local = counted.filter(isLocal);
+  const whatsapp = counted.filter((o) => o.source === "whatsapp");
   const online = counted.filter((o) => !isLocal(o));
 
   return {
@@ -89,6 +96,7 @@ export function summarizeClosing(orders: OrderRow[], day: string, topLimit = 5):
     byOrigin: {
       local: { count: local.length, total: sum(local) },
       online: { count: online.length, total: sum(online) },
+      whatsapp: { count: whatsapp.length, total: sum(whatsapp) },
     },
     production,
     totalPieces: production.pieces.reduce((s, p) => s + p.count, 0),

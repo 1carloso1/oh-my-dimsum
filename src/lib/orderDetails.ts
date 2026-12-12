@@ -1,4 +1,5 @@
 import type { OrderDetails, PaymentMethod } from "@/types";
+import { hoursText, noTimes, type DeliveryTimes } from "@/lib/deliveryTimes";
 import { paymentMethods } from "@/lib/data/payments";
 import { LOCAL_POINT_ID, OTHER_POINT_ID, deliveryPoints, entregaOtra, entregaVentaLocal } from "@/lib/data/schedule";
 import { datesForPointId, type DeliveryDate } from "@/lib/deliveryDates";
@@ -60,7 +61,11 @@ export interface OrderMessageInfo {
 }
 
 /** Convierte los datos elegidos en textos. Devuelve null si falta algo obligatorio. */
-export function describeOrderInfo(details: OrderDetails, dates: DeliveryDate[]): OrderMessageInfo | null {
+export function describeOrderInfo(
+  details: OrderDetails,
+  dates: DeliveryDate[],
+  times: DeliveryTimes = noTimes,
+): OrderMessageInfo | null {
   if (Object.keys(validateDetails(details, dates)).length > 0) return null;
   const date = dates.find((d) => d.key === details.dayKey)!;
   const other = details.pointId === OTHER_POINT_ID;
@@ -76,7 +81,7 @@ export function describeOrderInfo(details: OrderDetails, dates: DeliveryDate[]):
       : `${point!.label} (${point!.city})`;
   return {
     name: details.name.trim(),
-    delivery: noFixedHours ? `${date.label} (horario por confirmar)` : `${date.label}, ${point!.hours}`,
+    delivery: noFixedHours ? `${date.label} (horario por confirmar)` : `${date.label}, ${hoursText(point, date.key, times)}`,
     place: other ? `${placeShort} (${entregaOtra?.detail ?? "por confirmar"})` : placeShort,
     placeShort,
     payment: paymentMethods.find((m) => m.id === details.payment)!.label,

@@ -24,7 +24,7 @@ export function Accordion({ items }: { items: FAQ[] }) {
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpen(isOpen ? null : i)}
-                className="flex w-full items-center justify-between gap-4 py-5 text-left font-display text-xl font-semibold text-brand-cocoa focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
+                className="flex w-full items-center justify-between gap-4 py-4 text-left font-display text-lg font-semibold sm:py-5 sm:text-xl text-brand-cocoa focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
               >
                 {faq.question}
                 <ChevronIcon
@@ -45,7 +45,7 @@ export function Accordion({ items }: { items: FAQ[] }) {
               )}
             >
               <div className="overflow-hidden">
-                <p className="whitespace-pre-line pb-5 text-lg leading-relaxed text-brand-cocoaMuted">{faq.answer}</p>
+                <p className="whitespace-pre-line pb-4 text-base leading-relaxed sm:pb-5 sm:text-lg text-brand-cocoaMuted">{faq.answer}</p>
               </div>
             </div>
           </div>

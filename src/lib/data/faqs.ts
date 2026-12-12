@@ -1,8 +1,10 @@
 import type { FAQ } from "@/types";
-import { entregasParaFaq } from "@/lib/data/schedule";
+import { entregas } from "@/lib/data/schedule";
+import { entregasParaFaqConHoras, noTimes, type DeliveryTimes } from "@/lib/deliveryTimes";
 
 // Preguntas reales que entregó el cliente. Las respuestas con [PENDIENTE] requieren su información.
-export const faqs: FAQ[] = [
+export function buildFaqs(times: DeliveryTimes = noTimes): FAQ[] {
+  return [
   {
     question: "¿Cuál es el menú?",
     answer:
@@ -23,6 +25,10 @@ export const faqs: FAQ[] = [
   },
   {
     question: "¿Dónde realizas entregas?",
-        answer: `Hacemos entregas en puntos específicos.\n${entregasParaFaq()}`,
+        answer: `Hacemos entregas en puntos específicos.\n${entregasParaFaqConHoras(entregas, times)}`,
   },
 ];
+}
+
+/** Las preguntas con el horario general de las entregas (sin horas por punto). */
+export const faqs: FAQ[] = buildFaqs();

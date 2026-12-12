@@ -26,6 +26,7 @@ import { readLocalSaleStatus, type LocalSaleStaffReader } from "@/lib/orders/loc
 import { createClient, getStaffUser } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
 import { AutoRefresh } from "./AutoRefresh";
+import { PushToggle } from "./PushToggle";
 import { LocalSaleControl } from "./LocalSaleControl";
 import { OrderCard } from "./OrderCard";
 
@@ -87,6 +88,9 @@ export default async function PanelPage({
           <Link href="/inicio" className={buttonClass("outline")}>
             Inicio
           </Link>
+          <Link href="/panel/horarios" className={buttonClass("outline", "whitespace-nowrap")}>
+            Horarios
+          </Link>
           <Link href="/panel/cierre" className={buttonClass("outline", "whitespace-nowrap")}>
             Cierre del día
           </Link>
@@ -98,8 +102,9 @@ export default async function PanelPage({
         </div>
       </header>
 
-      <div className="mt-6">
+      <div className="mt-6 space-y-3">
         <LocalSaleControl status={localSale} />
+        <PushToggle publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
       </div>
 
       {/* Origen: pedidos de la página o ventas en persona */}

@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { DeliveryForm } from "@/components/ui/DeliveryForm";
+import { useLocalSale } from "@/hooks/useLocalSale";
 import { useOrder } from "@/hooks/useOrder";
 import { MinusIcon, PlusIcon, TrashIcon, CloseIcon } from "@/components/ui/Icons";
 import { paymentMethods } from "@/lib/data/payments";
-import { limits } from "@/lib/orderDetails";
+import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
+import { emptyDetails, limits, validateDetails, type DetailErrors } from "@/lib/orderDetails";
 import { describeSplit } from "@/lib/orderLines";
 import { cashShortcuts, changeFor, parsePesos } from "@/lib/caja/money";
 import { cn, formatMXN } from "@/lib/utils";
@@ -20,7 +23,11 @@ export interface CompletedSale {
   total: number;
   payment: PaymentMethod;
   change: number | null;
+  /** Solo en pedidos de WhatsApp: a nombre de quién y cuándo/dónde se entrega. */
+  whatsapp?: { name: string; delivery: string; place: string };
 }
+
+type SaleMode = "mostrador" | "whatsapp";
 
 /** Cobro: revisa las líneas, forma de pago, efectivo recibido (con cambio) y registra la venta. */
 export function CheckoutDialog({
@@ -32,7 +39,7 @@ export function CheckoutDialog({
   onClose: () => void;
   onDone: (sale: CompletedSale) => void;
 }) {
-  const { lines, totalPrice, increment, decrement, removeLine, clear } = useOrder();
+  const { lines, totalPrice, increment, decrement, removeLine, clear, details, setDetails } = useOrder();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [payment, setPayment] = useState<PaymentMethod>("efectivo");
   const [received, setReceived] = useState("");
@@ -41,6 +48,27 @@ export function CheckoutDialog({
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const receivedId = useId();
+  // Pedido de WhatsApp: se capturan los mismos datos de entrega que en la página (nombre, lugar, día, pago, nota).
+  const [mode, setMode] = useState<SaleMode>("mostrador");
+  const whatsapp = mode === "whatsapp";
+  const [now, setNow] = useState<Date | null>(null);
+  const { sale: localSale, refresh: refreshLocalSale } = useLocalSale(open && whatsapp);
+  const dates = useMemo(() => (now ? deliveryDatesFor(now, localSale) : []), [now, localSale]);
+  const [showErrors, setShowErrors] = useState(false);
+  const [serverFields, setServerFields] = useState<DetailErrors>({});
+  const detailErrors = useMemo(() => validateDetails(details, dates), [details, dates]);
+  const shownErrors: DetailErrors = showErrors ? { ...detailErrors, ...serverFields } : {};
+
+  // Las fechas se calculan en el navegador y al abrir, para que "hoy" sea siempre el de hoy.
+  useEffect(() => {
+    if (open && whatsapp) setNow(nowInZone());
+  }, [open, whatsapp]);
+  useEffect(() => {
+    if (!open) {
+      setShowErrors(false);
+      setServerFields({});
+    }
+  }, [open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -59,7 +87,49 @@ export function CheckoutDialog({
   const change = changeFor(totalPrice, cash);
   const shortcuts = cashShortcuts(totalPrice);
 
+  const chooseMode = (next: SaleMode) => {
+    setMode(next);
+    setError("");
+    setShowErrors(false);
+    setServerFields({});
+  };
+
+  const chargeWhatsapp = () => {
+    setError("");
+    if (Object.keys(detailErrors).length > 0) {
+      setShowErrors(true);
+      setError("Faltan datos de entrega. Revisa los campos marcados.");
+      return;
+    }
+    start(async () => {
+      const result = await createSale({
+        kind: "whatsapp",
+        lines: lines.map((l) => ({ id: l.item.id, quantity: l.quantity, ...(l.split ? { split: l.split } : {}) })),
+        details,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        if (result.fields) {
+          // El servidor no aceptó el día o el lugar (por ejemplo, cambió la fecha o terminó la venta local)
+          setServerFields(result.fields);
+          setShowErrors(true);
+          setNow(nowInZone());
+          refreshLocalSale();
+        }
+        return;
+      }
+      const payment = (details.payment || "efectivo") as PaymentMethod;
+      clear();
+      // A diferencia de la web, aquí cada pedido es de otra persona: no se arrastra el nombre ni el lugar del anterior.
+      setDetails(emptyDetails);
+      setServerFields({});
+      setShowErrors(false);
+      onDone({ number: result.number, total: result.total, payment, change: null, whatsapp: result.whatsapp });
+    });
+  };
+
   const charge = () => {
+    if (whatsapp) return chargeWhatsapp();
     setError("");
     start(async () => {
       const result = await createSale({
@@ -96,7 +166,7 @@ export function CheckoutDialog({
         <div className="flex max-h-[94dvh] w-full max-w-lg flex-col rounded-t-[2rem] bg-brand-bg shadow-[0_-10px_40px_-10px_rgba(59,36,24,0.45)] sm:rounded-[2rem]">
           <div className="flex items-center justify-between border-b-2 border-dashed border-brand-blush px-6 py-4">
             <h2 id="checkout-title" className="font-display text-2xl font-bold text-brand-cocoa">
-              Cobrar
+              {whatsapp ? "Pedido de WhatsApp" : "Cobrar"}
             </h2>
             <button
               type="button"
@@ -149,17 +219,22 @@ export function CheckoutDialog({
             </ul>
 
             <fieldset className="mt-4">
-              <legend className="font-display text-lg font-semibold text-brand-cocoa">Forma de pago</legend>
+              <legend className="font-display text-lg font-semibold text-brand-cocoa">Tipo de venta</legend>
               <div className="mt-2 flex gap-2">
-                {paymentMethods.map((m) => (
+                {(
+                  [
+                    { id: "mostrador", label: "En el momento" },
+                    { id: "whatsapp", label: "Pedido de WhatsApp" },
+                  ] as const
+                ).map((m) => (
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setPayment(m.id)}
-                    aria-pressed={payment === m.id}
+                    onClick={() => chooseMode(m.id)}
+                    aria-pressed={mode === m.id}
                     className={cn(
-                      "flex-1 rounded-full px-4 py-3 font-display text-lg font-bold ring-2 transition-colors",
-                      payment === m.id
+                      "flex-1 rounded-full px-3 py-3 font-display text-base font-bold ring-2 transition-colors",
+                      mode === m.id
                         ? "bg-brand-berry text-white ring-brand-berry"
                         : "bg-white text-brand-berryText ring-brand-rose/40",
                       focusRing,
@@ -171,82 +246,126 @@ export function CheckoutDialog({
               </div>
             </fieldset>
 
-            {payment === "efectivo" ? (
-              <div className="mt-4">
-                <label htmlFor={receivedId} className="font-display text-lg font-semibold text-brand-cocoa">
-                  El cliente dio
-                </label>
-                <input
-                  id={receivedId}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="Opcional: para calcular el cambio"
-                  value={received}
-                  onChange={(e) => setReceived(e.target.value)}
-                  className={inputClass}
+            {whatsapp && (
+              <div className="mt-2 border-t-2 border-dashed border-brand-blush pt-3">
+                <p className="text-base text-brand-cocoaMuted">
+                  Para un cliente que pidió por WhatsApp. Queda en cocina y en el panel con su día y lugar de entrega;
+                  el pago se cobra al entregar.
+                </p>
+                <DeliveryForm
+                  details={details}
+                  onChange={setDetails}
+                  dates={dates}
+                  errors={shownErrors}
+                  localSale={localSale && dates.some((d) => d.special) ? localSale : null}
+                  forStaff
                 />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setReceived(String(totalPrice))}
-                    className={`rounded-full bg-white px-4 py-2 font-display text-base font-bold text-brand-berryText ring-2 ring-brand-rose/40 ${focusRing}`}
-                  >
-                    Exacto
-                  </button>
-                  {shortcuts.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => setReceived(String(b))}
-                      className={`rounded-full bg-white px-4 py-2 font-display text-base font-bold text-brand-berryText ring-2 ring-brand-rose/40 ${focusRing}`}
-                    >
-                      {formatMXN(b)}
-                    </button>
-                  ))}
-                </div>
-                {change !== null && (
-                  <p
-                    className="mt-3 rounded-2xl bg-brand-cream p-3 text-center font-display text-2xl font-bold text-brand-cocoa"
-                    aria-live="polite"
-                  >
-                    Cambio: {formatMXN(change)}
-                  </p>
-                )}
-                {typedButShort && (
-                  <p role="alert" className="mt-3 text-base font-semibold text-brand-berryText">
-                    {cash === null ? "Escribe solo el monto, en pesos." : `Faltan ${formatMXN(totalPrice - cash)}.`}
-                  </p>
-                )}
               </div>
-            ) : (
-              <p className="mt-4 rounded-2xl bg-brand-cream p-3 text-base text-brand-cocoa">
-                La transferencia queda <strong>por confirmar</strong>. Confírmala en la pestaña «Ventas de hoy» cuando
-                veas el depósito.
-              </p>
             )}
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block text-base font-semibold text-brand-cocoa">
-                Nombre (opcional)
-                <input
-                  value={name}
-                  maxLength={limits.name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="off"
-                  className={inputClass}
-                />
-              </label>
-              <label className="block text-base font-semibold text-brand-cocoa">
-                Nota (opcional)
-                <input
-                  value={note}
-                  maxLength={limits.note}
-                  onChange={(e) => setNote(e.target.value)}
-                  autoComplete="off"
-                  className={inputClass}
-                />
-              </label>
-            </div>
+            {!whatsapp && (
+              <>
+                <fieldset className="mt-4">
+                  <legend className="font-display text-lg font-semibold text-brand-cocoa">Forma de pago</legend>
+                  <div className="mt-2 flex gap-2">
+                    {paymentMethods.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPayment(m.id)}
+                        aria-pressed={payment === m.id}
+                        className={cn(
+                          "flex-1 rounded-full px-4 py-3 font-display text-lg font-bold ring-2 transition-colors",
+                          payment === m.id
+                            ? "bg-brand-berry text-white ring-brand-berry"
+                            : "bg-white text-brand-berryText ring-brand-rose/40",
+                          focusRing,
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                {payment === "efectivo" ? (
+                  <div className="mt-4">
+                    <label htmlFor={receivedId} className="font-display text-lg font-semibold text-brand-cocoa">
+                      El cliente dio
+                    </label>
+                    <input
+                      id={receivedId}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="Opcional: para calcular el cambio"
+                      value={received}
+                      onChange={(e) => setReceived(e.target.value)}
+                      className={inputClass}
+                    />
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReceived(String(totalPrice))}
+                        className={`rounded-full bg-white px-4 py-2 font-display text-base font-bold text-brand-berryText ring-2 ring-brand-rose/40 ${focusRing}`}
+                      >
+                        Exacto
+                      </button>
+                      {shortcuts.map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => setReceived(String(b))}
+                          className={`rounded-full bg-white px-4 py-2 font-display text-base font-bold text-brand-berryText ring-2 ring-brand-rose/40 ${focusRing}`}
+                        >
+                          {formatMXN(b)}
+                        </button>
+                      ))}
+                    </div>
+                    {change !== null && (
+                      <p
+                        className="mt-3 rounded-2xl bg-brand-cream p-3 text-center font-display text-2xl font-bold text-brand-cocoa"
+                        aria-live="polite"
+                      >
+                        Cambio: {formatMXN(change)}
+                      </p>
+                    )}
+                    {typedButShort && (
+                      <p role="alert" className="mt-3 text-base font-semibold text-brand-berryText">
+                        {cash === null ? "Escribe solo el monto, en pesos." : `Faltan ${formatMXN(totalPrice - cash)}.`}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-4 rounded-2xl bg-brand-cream p-3 text-base text-brand-cocoa">
+                    La transferencia queda <strong>por confirmar</strong>. Confírmala en la pestaña «Ventas de hoy» cuando
+                    veas el depósito.
+                  </p>
+                )}
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="block text-base font-semibold text-brand-cocoa">
+                    Nombre (opcional)
+                    <input
+                      value={name}
+                      maxLength={limits.name}
+                      onChange={(e) => setName(e.target.value)}
+                      autoComplete="off"
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="block text-base font-semibold text-brand-cocoa">
+                    Nota (opcional)
+                    <input
+                      value={note}
+                      maxLength={limits.note}
+                      onChange={(e) => setNote(e.target.value)}
+                      autoComplete="off"
+                      className={inputClass}
+                    />
+                  </label>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="border-t-2 border-dashed border-brand-blush px-6 pb-6 pt-4">
@@ -258,10 +377,10 @@ export function CheckoutDialog({
             <button
               type="button"
               onClick={charge}
-              disabled={pending || typedButShort || lines.length === 0}
+              disabled={pending || (!whatsapp && typedButShort) || lines.length === 0}
               className={`w-full rounded-full bg-brand-berry px-6 py-4 font-display text-xl font-bold text-white shadow-plate transition-colors hover:bg-brand-berryHover disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`}
             >
-              {pending ? "Registrando…" : `Cobrar ${formatMXN(totalPrice)}`}
+              {pending ? "Registrando…" : whatsapp ? `Registrar pedido ${formatMXN(totalPrice)}` : `Cobrar ${formatMXN(totalPrice)}`}
             </button>
           </div>
         </div>

@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import type { OrderDetails } from "@/types";
+import { useDeliveryTimes } from "@/hooks/useDeliveryTimes";
+import { formatHour, timeFor, type DeliveryTimes } from "@/lib/deliveryTimes";
+import type { DeliveryPoint, OrderDetails } from "@/types";
 import { paymentMethods } from "@/lib/data/payments";
 import { LOCAL_POINT_ID, OTHER_GROUP_LABEL, OTHER_POINT_ID, deliveryPoints, entregaOtra, entregaVentaLocal } from "@/lib/data/schedule";
 import { datesForPointId, type DeliveryDate } from "@/lib/deliveryDates";
@@ -23,11 +25,20 @@ interface Props {
   errors: DetailErrors;
   /** Venta local activa hoy: se ofrece recoger ahí y pedir para hoy. */
   localSale?: LocalSaleDay | null;
+  /** Lo usa el personal en la caja (pedidos de WhatsApp): los textos hablan del cliente en tercera persona. */
+  forStaff?: boolean;
+}
+
+/** "Entrega a las 3:00 pm." si el punto tiene hora ese día; si no, el horario general ("Entregas de 3 a 5 pm."). */
+function entregaTexto(point: DeliveryPoint, dayKey: string | undefined, times: DeliveryTimes): string {
+  const t = dayKey ? timeFor(times, point.id, dayKey) : (times.defaults[point.id] ?? null);
+  return t ? `Entrega a las ${formatHour(t)}.` : `Entregas de ${point.hours}.`;
 }
 
 /** Datos del pedido: nombre, día, punto de entrega, forma de pago y comentarios. */
-export function DeliveryForm({ details, onChange, dates, errors, localSale = null }: Props) {
+export function DeliveryForm({ details, onChange, dates, errors, localSale = null, forStaff = false }: Props) {
   const id = useId();
+  const times = useDeliveryTimes();
   // Cada punto fijo ofrece solo sus días y su horario (lib/data/schedule.ts).
   const point = deliveryPoints.find((p) => p.id === details.pointId);
   const dayOptions = datesForPointId(dates, details.pointId);
@@ -63,7 +74,7 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
       {/* Nombre */}
       <div>
         <label htmlFor={`${id}-name`} className={cn(legendClass, "block")}>
-          Tu nombre
+          {forStaff ? "Nombre del cliente" : "Tu nombre"}
         </label>
         <input
           id={`${id}-name`}
@@ -142,7 +153,9 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
                         />
                         <FieldError id={`${id}-other-err`}>{errors.otherPlace}</FieldError>
                         <p id={`${id}-other-help`} className="mt-2 text-base text-brand-cocoaMuted">
-                          Te confirmamos por WhatsApp si es posible y cuánto cuesta el envío antes de preparar tu pedido.
+                          {forStaff
+                            ? "Confirma por WhatsApp con el cliente si es posible y cuánto cuesta el envío."
+                            : "Te confirmamos por WhatsApp si es posible y cuánto cuesta el envío antes de preparar tu pedido."}
                         </p>
                       </div>
                     )}
@@ -179,7 +192,7 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
         {selectedDate?.special ? (
           <p className="mt-2 text-base text-brand-cocoaMuted">{entregaVentaLocal.hoursNote}</p>
         ) : (
-          point && <p className="mt-2 text-base text-brand-cocoaMuted">Entregas de {point.hours}.</p>
+          point && <p className="mt-2 text-base text-brand-cocoaMuted">{entregaTexto(point, selectedDate?.key, times)}</p>
         )}
         <FieldError id={`${id}-day-err`}>{errors.dayKey}</FieldError>
       </fieldset>
@@ -207,7 +220,7 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
       {/* Nota */}
       <div>
         <label htmlFor={`${id}-note`} className="block text-base font-semibold text-brand-cocoa">
-          Comentarios para tu pedido (opcional)
+          {forStaff ? "Comentarios del pedido (opcional)" : "Comentarios para tu pedido (opcional)"}
         </label>
         <textarea
           id={`${id}-note`}
@@ -215,7 +228,7 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
           onChange={(e) => onChange({ note: e.target.value })}
           rows={2}
           maxLength={limits.note}
-          placeholder="Ej. algo que debamos saber de tu pedido"
+          placeholder={forStaff ? "Ej. teléfono del cliente o algo que debamos saber" : "Ej. algo que debamos saber de tu pedido"}
           className={cn("mt-1.5 resize-none border-brand-blush", inputClass)}
         />
       </div>

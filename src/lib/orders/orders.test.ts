@@ -142,6 +142,30 @@ describe("createWebOrder", () => {
     expect(d.createOrder).toHaveBeenCalledTimes(1);
   });
 
+  it("avisa al personal cuando el pedido quedó guardado, con folio, nombre, total, día y lugar", async () => {
+    const onCreated = vi.fn();
+    const r = await createWebOrder(body(), deps({ onCreated }));
+    expect(r.status).toBe(200);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(onCreated.mock.calls[0][0]).toMatchObject({
+      number: 7,
+      total: 260,
+      name: request().details.name.trim(),
+      deliveryDay: request().details.dayKey,
+    });
+    expect(onCreated.mock.calls[0][0].place).toBeTruthy();
+  });
+
+  it("no avisa si el pedido no se guardó, y si el aviso falla el cliente recibe su folio igual", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onCreated = vi.fn();
+    await createWebOrder(body({ lines: [] }), deps({ onCreated }));
+    await createWebOrder(body(), deps({ onCreated, findUnavailable: async () => ["ex-salsa"] }));
+    expect(onCreated).not.toHaveBeenCalled();
+    const r = await createWebOrder(body(), deps({ onCreated: () => { throw new Error("push caído"); } }));
+    expect(r).toEqual({ status: 200, body: { ok: true, number: 7, date: "2026-12-01", total: 260 } });
+  });
+
   it("no toca la base si el pedido es inválido", async () => {
     const d = deps();
     expect((await createWebOrder("{no es json", d)).status).toBe(400);

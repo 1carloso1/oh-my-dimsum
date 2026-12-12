@@ -17,7 +17,7 @@ export function TestimoniosSection() {
   const hayEjemplos = testimonios.some((t) => t.esEjemplo);
 
   return (
-    <section id="testimonios" className="bg-brand-cream py-20 sm:py-24">
+    <section id="testimonios" className="bg-brand-cream py-12 sm:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading title={testimoniosTitulo}>{hayEjemplos ? testimoniosNotaEjemplo : undefined}</SectionHeading>
 
@@ -54,7 +54,7 @@ export function TestimoniosSection() {
                   </div>
                 )}
                 <div className={`flex flex-1 flex-col rounded-blob rounded-tl-md bg-white px-6 pb-6 sm:px-7 sm:pb-7 ${t.foto ? "-mt-10 pt-14 sm:-mt-12 sm:pt-16" : "pt-6 sm:pt-7"}`}>
-                  <blockquote className="flex-1 text-lg leading-relaxed text-brand-cocoa">“{t.quote}”</blockquote>
+                  <blockquote className="flex-1 text-base leading-relaxed text-brand-cocoa sm:text-lg">“{t.quote}”</blockquote>
                   <figcaption className="mt-5 flex items-end justify-between gap-3">
                     <span>
                       <span className="block font-display text-lg font-bold text-brand-berryText">{t.author}</span>

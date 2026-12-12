@@ -12,7 +12,7 @@ const allItems: MenuItem[] = menu.flatMap((c) => c.items);
 
 /** Argumentos de la función SQL create_order (ver supabase/migrations). */
 export interface CreateOrderArgs {
-  p_source: "web" | "caja";
+  p_source: "web" | "caja" | "whatsapp";
   p_payment_method: string;
   p_customer_name: string;
   p_note: string | null;

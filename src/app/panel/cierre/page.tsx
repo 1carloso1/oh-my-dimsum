@@ -180,12 +180,20 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 <dd className="font-display text-xl font-bold">{formatMXN(closing.byOrigin.local.total)}</dd>
               </div>
               <div className={rowCls}>
-                <dt>En línea ({closing.byOrigin.online.count})</dt>
+                <dt>
+                  En línea ({closing.byOrigin.online.count})
+                  {closing.byOrigin.whatsapp.count > 0 && (
+                    <span className="block text-sm text-brand-cocoaMuted">
+                      incluye {closing.byOrigin.whatsapp.count} de WhatsApp · {formatMXN(closing.byOrigin.whatsapp.total)}
+                    </span>
+                  )}
+                </dt>
                 <dd className="font-display text-xl font-bold">{formatMXN(closing.byOrigin.online.total)}</dd>
               </div>
+
             </dl>
             <p className="mt-2 text-sm text-brand-cocoaMuted">
-              Las ventas locales cuentan el día en que se hicieron; los pedidos en línea, el día en que se entregan.
+              Las ventas locales cuentan el día en que se hicieron; los pedidos en línea y de WhatsApp, el día en que se entregan.
             </p>
           </section>
 

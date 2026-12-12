@@ -2,7 +2,8 @@ import Image from "next/image";
 import type { SocialKind } from "@/types";
 import { mapsEmbedUrl, socials } from "@/lib/data/socials";
 import { site } from "@/lib/data/site";
-import { entregaOtra, entregas, entregasLabel, formatPlaces } from "@/lib/data/schedule";
+import { entregaOtra, entregas, entregasLabel } from "@/lib/data/schedule";
+import { noTimes, placeGroups, scheduleHours, type DeliveryTimes } from "@/lib/deliveryTimes";
 import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { capitalize } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/Button";
@@ -14,15 +15,15 @@ const icons: Record<SocialKind, typeof WhatsAppIcon> = {
   maps: MapPinIcon,
 };
 
-export function ContactoSection() {
+export function ContactoSection({ times = noTimes }: { times?: DeliveryTimes }) {
   return (
-    <section id="contacto" className="overflow-hidden bg-brand-blush pt-20 sm:pt-24">
+    <section id="contacto" className="overflow-hidden bg-brand-blush pt-12 sm:pt-24">
       <div className="mx-auto grid max-w-6xl items-end gap-12 px-5 sm:px-8 lg:grid-cols-2">
         <div className="text-center sm:text-left">
-          <h2 className="font-display text-5xl font-bold leading-[1.02] text-brand-cocoa sm:text-6xl">
+          <h2 className="font-display text-4xl font-bold leading-[1.05] text-brand-cocoa sm:text-6xl">
             ¿Se te antojó?
           </h2>
-          <p className="mt-4 text-xl leading-relaxed text-brand-cocoa">
+          <p className="mt-3 text-lg leading-relaxed text-brand-cocoa sm:mt-4 sm:text-xl">
             Escríbenos por WhatsApp y cuéntanos qué quieres pedir.
           </p>
           <ButtonLink href={buildWhatsAppLink()} icon={<WhatsAppIcon className="h-5 w-5" />} className="mt-8">
@@ -48,13 +49,19 @@ export function ContactoSection() {
               {entregas.map((e) => (
                 <li key={`${e.days}-${e.hours}`}>
                   <span className="block font-display text-xl font-bold text-brand-berryText">
-                    {capitalize(e.days)}, {e.hours}
+                    {capitalize(e.days)}, {scheduleHours(e, times)}
                   </span>
                   <dl className="mt-2 space-y-2">
                     {e.zones.map((z) => (
                       <div key={z.city}>
                         <dt className="font-display text-base font-bold text-brand-cocoa">{z.city}</dt>
-                        <dd className="text-lg text-brand-cocoaMuted">{formatPlaces(z.places)}</dd>
+                        <dd className="text-lg text-brand-cocoaMuted">
+                          {placeGroups(z.city, z.places, times).map((g) => (
+                            <span key={g} className="block">
+                              {g}
+                            </span>
+                          ))}
+                        </dd>
                       </div>
                     ))}
                   </dl>

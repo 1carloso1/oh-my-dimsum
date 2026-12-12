@@ -5,7 +5,9 @@ import {
   filterByOrigin,
   groupOrders,
   groupTitle,
+  isLocal,
   isOverdue,
+  originTabs,
   parseOrigin,
   statusActions,
   parseOrderRows,
@@ -14,6 +16,7 @@ import {
   splitByTab,
   summarizeProduction,
   type OrderRow,
+  sourceLabel,
 } from "./orders";
 
 const order = (over: Partial<OrderRow> = {}): OrderRow => ({
@@ -171,6 +174,22 @@ describe("origen, atrasados y acciones de estado", () => {
     expect(filterByOrigin([web, local], "local").map((o) => o.id)).toEqual(["l"]);
     expect(parseOrigin("local")).toBe("local");
     expect(parseOrigin("x")).toBe("todas");
+  });
+  it("los pedidos de WhatsApp van dentro de 'En línea' (no hay pestaña aparte), se entregan por día y se distinguen en la etiqueta", () => {
+    const wa = order({ id: "wa", source: "whatsapp" });
+    expect(isLocal(wa)).toBe(false);
+    expect(filterByOrigin([web, local, wa], "linea").map((o) => o.id)).toEqual(["w", "wa"]);
+    expect(filterByOrigin([web, local, wa], "local").map((o) => o.id)).toEqual(["l"]);
+    expect(originTabs.map((t) => t.id)).toEqual(["todas", "linea", "local"]);
+    expect(parseOrigin("whatsapp")).toBe("todas");
+    expect([web, local, wa].map(sourceLabel)).toEqual(["En línea", "Venta local", "En línea · WhatsApp"]);
+    expect(isOverdue(order({ source: "whatsapp", deliveryDay: "2026-12-05" }), "2026-12-06")).toBe(true);
+  });
+  it("lee el origen 'whatsapp' de la base y trata cualquier otro valor como web", () => {
+    const row = (source: unknown) => ({ id: "a", status: "nueva", source });
+    expect(parseOrderRows([row("whatsapp")])[0].source).toBe("whatsapp");
+    expect(parseOrderRows([row("caja")])[0].source).toBe("caja");
+    expect(parseOrderRows([row("otra cosa")])[0].source).toBe("web");
   });
   it("marca atrasado solo un pedido en línea activo con el día de entrega ya pasado", () => {
     expect(isOverdue(order({ deliveryDay: "2026-12-05" }), "2026-12-06")).toBe(true);

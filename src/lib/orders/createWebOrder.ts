@@ -15,6 +15,8 @@ export interface CreateWebOrderDeps {
   /** Venta local activa hoy (la que se empieza desde el panel), o null. Lanza si no se pudo consultar. */
   findLocalSale?: () => Promise<LocalSaleDay | null>;
   now: () => Date;
+  /** Se llama una vez que el pedido quedó guardado (para avisar al personal). Un fallo aquí no afecta al cliente. */
+  onCreated?: (order: { number: number; name: string; total: number; deliveryDay: string; place: string }) => void;
 }
 
 export type OrderApiResponse =
@@ -74,6 +76,17 @@ export async function createWebOrder(rawBody: string, deps: CreateWebOrderDeps):
       };
     }
     const created = await deps.createOrder(built.args);
+    try {
+      deps.onCreated?.({
+        number: created.number,
+        name: built.args.p_customer_name,
+        total: created.total,
+        deliveryDay: built.args.p_delivery_day ?? "",
+        place: built.args.p_delivery_point ?? "",
+      });
+    } catch (error) {
+      console.error("Aviso de pedido nuevo:", error instanceof Error ? error.message : error);
+    }
     return { status: 200, body: { ok: true, ...created } };
   } catch (error) {
     console.error("No se pudo registrar el pedido:", error instanceof Error ? error.message : error);

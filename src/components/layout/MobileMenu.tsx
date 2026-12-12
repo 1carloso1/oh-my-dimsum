@@ -54,7 +54,7 @@ export function MobileMenu({ links }: { links: NavLink[] }) {
             <a
               href={l.href}
               onClick={() => setOpen(false)}
-              className="block px-5 py-3.5 font-display text-xl font-semibold text-brand-cocoa transition-colors duration-150 hover:bg-brand-cream focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-4 focus-visible:outline-brand-cocoa"
+              className="block px-5 py-3 font-display text-lg font-semibold text-brand-cocoa transition-colors duration-150 hover:bg-brand-cream focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-4 focus-visible:outline-brand-cocoa"
             >
               {l.label}
             </a>

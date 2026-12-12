@@ -5,6 +5,8 @@ import { LOCAL_POINT_ID, deliveryPoints, entregaVentaLocal, zonaHoraria } from "
 import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
 import type { LocalSaleDay } from "@/lib/localSale";
 import { emptyDetails } from "@/lib/orderDetails";
+import type { DeliveryTimes } from "@/lib/deliveryTimes";
+import { DeliveryTimesProvider } from "@/hooks/useDeliveryTimes";
 import { DeliveryForm } from "./DeliveryForm";
 
 afterEach(cleanup);
@@ -81,5 +83,34 @@ describe("DeliveryForm con venta local", () => {
   it("sin venta local, 'Otra ubicación' se muestra bajo el título 'Otra', no bajo Zacatecas", () => {
     setup(emptyDetails, false);
     expect(screen.getByText("Otra").parentElement!.contains(otra())).toBe(true);
+  });
+});
+
+describe("DeliveryForm con horarios por punto", () => {
+  const punto = deliveryPoints[0];
+  const base = { ...emptyDetails, pointId: punto.id, dayKey: "2026-12-10" };
+  const times: DeliveryTimes = { defaults: { [punto.id]: "15:00" }, days: { "2026-12-10": { [punto.id]: "16:30" } } };
+
+  function withTimes(t: DeliveryTimes | undefined, details = base) {
+    render(
+      <DeliveryTimesProvider times={t ?? { defaults: {}, days: {} }}>
+        <DeliveryForm details={details} onChange={vi.fn()} dates={deliveryDatesFor(today, null)} errors={{}} />
+      </DeliveryTimesProvider>,
+    );
+  }
+
+  it("sin hora capturada dice el horario general", () => {
+    withTimes(undefined);
+    expect(screen.getByText(`Entregas de ${punto.hours}.`)).toBeTruthy();
+  });
+
+  it("con hora de siempre dice a qué hora", () => {
+    withTimes({ defaults: times.defaults, days: {} });
+    expect(screen.getByText("Entrega a las 3:00 pm.")).toBeTruthy();
+  });
+
+  it("con ajuste para el día elegido usa esa hora", () => {
+    withTimes(times);
+    expect(screen.getByText("Entrega a las 4:30 pm.")).toBeTruthy();
   });
 });

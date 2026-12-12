@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * Sus patitas quedan justo sobre la orilla; al llegar a la pantalla sube desde atrás del borde, una sola vez.
  *
  * El contenedor se mete (margen negativo) en el relleno inferior de la sección de arriba, que mide lo mismo
- * (py-20 / sm:py-24), así que no tapa su contenido. Es decorativo: no recibe clics.
+ * (py-12 / sm:py-24), así que no tapa su contenido. Es decorativo: no recibe clics.
  *
  * `bajar` (en los datos) hunde la imagen un poco más allá del borde con un transform, que no afecta el diseño: el
  * borde y las secciones no se mueven. El `pb-6` + `-mb-6` del contenedor deja sitio para esas patitas que se montan
@@ -49,7 +49,7 @@ export function MascotaBorde({ id }: { id: MascotaBordeId }) {
     <div
       ref={ref}
       data-phase={phase}
-      className="pointer-events-none relative z-10 -mb-6 -mt-20 overflow-hidden pb-6 pt-3 sm:-mt-24"
+      className="pointer-events-none relative z-10 -mb-6 -mt-12 overflow-hidden pb-6 pt-3 sm:-mt-24"
     >
       <div
         className={cn(

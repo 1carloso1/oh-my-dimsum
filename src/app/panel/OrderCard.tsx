@@ -1,6 +1,6 @@
 import { describeSplit } from "@/lib/orderLines";
 import { formatMXN } from "@/lib/utils";
-import { activeStatuses, formatTime, isLocal, paymentLabel, statusLabels, type OrderRow } from "@/lib/panel/orders";
+import { activeStatuses, formatTime, isLocal, paymentLabel, sourceLabel, statusLabels, type OrderRow } from "@/lib/panel/orders";
 import { DeliveryTimer } from "./DeliveryTimer";
 import { OrderActions } from "./OrderActions";
 
@@ -30,7 +30,7 @@ export function OrderCard({ order, overdue = false }: { order: OrderRow; overdue
             {statusLabels[order.status]}
           </span>
           <p className="mt-1 text-sm text-brand-cocoaMuted">
-            {isLocal(order) ? "Venta local" : "En línea"} · {formatTime(order.createdAt)}
+            {sourceLabel(order)} · {formatTime(order.createdAt)}
           </p>
         </div>
       </div>

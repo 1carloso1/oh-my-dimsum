@@ -39,20 +39,27 @@ export function SaleToast({ sale, onClose }: { sale: CompletedSale; onClose: () 
           >
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
-          ¡Pedido registrado!
+          {sale.whatsapp ? "¡Pedido de WhatsApp registrado!" : "¡Pedido registrado!"}
         </p>
         <p className="font-display text-7xl font-bold leading-none text-brand-berryText" data-testid="order-number">
           #{sale.number}
         </p>
         <p className="mt-2 font-display text-xl font-bold text-brand-cocoa">
           {formatMXN(sale.total)}
-          {sale.payment === "efectivo" && sale.change !== null && (
+          {sale.whatsapp && <span className="ml-3 text-base font-semibold text-brand-cocoaMuted">Se cobra al entregar</span>}
+          {!sale.whatsapp && sale.payment === "efectivo" && sale.change !== null && (
             <span className="ml-3 text-brand-cocoaMuted">Cambio {formatMXN(sale.change)}</span>
           )}
-          {sale.payment === "transferencia" && (
+          {!sale.whatsapp && sale.payment === "transferencia" && (
             <span className="ml-3 text-base font-semibold text-brand-cocoaMuted">Transferencia por confirmar</span>
           )}
         </p>
+        {sale.whatsapp && (
+          <p className="mt-2 text-base font-semibold text-brand-cocoa" data-testid="whatsapp-info">
+            {sale.whatsapp.name} · {sale.whatsapp.delivery}
+            <span className="block font-normal text-brand-cocoaMuted">{sale.whatsapp.place}</span>
+          </p>
+        )}
         <span
           aria-hidden="true"
           className="absolute inset-x-0 bottom-0 h-1.5 origin-left animate-drain bg-brand-ok"

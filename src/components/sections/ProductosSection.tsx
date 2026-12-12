@@ -5,7 +5,7 @@ import { PhotoCarousel } from "@/components/ui/PhotoCarousel";
 
 export function ProductosSection() {
   return (
-    <section id="productos" className="bg-brand-bg py-20 sm:py-24">
+    <section id="productos" className="bg-brand-bg py-12 sm:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading title="Lo que preparamos" />
@@ -24,7 +24,7 @@ export function ProductosSection() {
           </div>
         )}
 
-        <ul className={`${galeria.length > 0 ? "mt-14" : "mt-10"} grid gap-10 sm:grid-cols-3 sm:gap-8`}>
+        <ul className={`${galeria.length > 0 ? "mt-10 sm:mt-14" : "mt-8 sm:mt-10"} grid gap-8 sm:gap-10 sm:grid-cols-3 sm:gap-8`}>
           {productos.map((p) => (
             <li key={p.id} className="text-center sm:text-left">
               {p.image && (
@@ -32,10 +32,10 @@ export function ProductosSection() {
                   <Image src={p.image} alt={p.name} fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" />
                 </div>
               )}
-              <h3 className="border-b-2 border-dashed border-brand-blush pb-3 font-display text-3xl font-bold text-brand-berryText">
+              <h3 className="border-b-2 border-dashed border-brand-blush pb-2 font-display text-2xl font-bold sm:pb-3 sm:text-3xl text-brand-berryText">
                 {p.name}
               </h3>
-              <p className="mt-4 text-lg leading-relaxed text-brand-cocoaMuted">{p.description}</p>
+              <p className="mt-3 text-base leading-relaxed text-brand-cocoaMuted sm:mt-4 sm:text-lg">{p.description}</p>
             </li>
           ))}
         </ul>

@@ -27,7 +27,7 @@ const weekdayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long" });
 const monthFmt = new Intl.DateTimeFormat("es-MX", { month: "short" });
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const keyOfDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /**
  * La fecha y hora de `now` vistas en la zona horaria del negocio, como un Date "local" (para calcular días sin
@@ -84,7 +84,7 @@ export function upcomingDeliveryDates(
  */
 export function deliveryDatesFor(now: Date, sale: LocalSaleDay | null): DeliveryDate[] {
   const regular = upcomingDeliveryDates(now);
-  if (!sale || sale.day !== keyOf(now)) return regular;
+  if (!sale || sale.day !== keyOfDate(now)) return regular;
   const label = `${capitalize(weekdayFmt.format(now))} ${now.getDate()} ${monthFmt.format(now).replace(".", "")}`;
   return [
     { key: sale.day, label: `${entregaVentaLocal.dayPrefix} · ${label}`, weekday: now.getDay(), special: { place: sale.place } },

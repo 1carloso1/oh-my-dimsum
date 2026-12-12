@@ -16,14 +16,14 @@ export interface OrderRow {
   id: string;
   number: number;
   orderDate: string;
-  source: "web" | "caja";
+  source: "web" | "caja" | "whatsapp";
   status: OrderStatus;
   paymentMethod: "efectivo" | "transferencia";
   paymentStatus: "pendiente" | "confirmado";
   total: number;
   customerName: string;
   note: string;
-  /** "AAAA-MM-DD" o null (pedidos de caja). */
+  /** "AAAA-MM-DD" o null (ventas locales de caja). */
   deliveryDay: string | null;
   deliveryPoint: string;
   deliveryIsOther: boolean;
@@ -73,7 +73,7 @@ export function parseOrderRows(data: unknown): OrderRow[] {
       id: r.id,
       number: int(r.number),
       orderDate: str(r.order_date),
-      source: r.source === "caja" ? "caja" : "web",
+      source: r.source === "caja" || r.source === "whatsapp" ? r.source : "web",
       status: r.status as OrderStatus,
       paymentMethod: r.payment_method === "transferencia" ? "transferencia" : "efectivo",
       paymentStatus: r.payment_status === "confirmado" ? "confirmado" : "pendiente",
@@ -143,6 +143,10 @@ export interface DayGroup {
 }
 
 export const isLocal = (o: Pick<OrderRow, "source">) => o.source === "caja";
+
+/** De dónde vino el pedido, en palabras para las pantallas del personal (WhatsApp cuenta como "en línea"). */
+export const sourceLabel = (o: Pick<OrderRow, "source">) =>
+  o.source === "caja" ? "Venta local" : o.source === "whatsapp" ? "En línea · WhatsApp" : "En línea";
 
 function makeGroup(
   id: string,
@@ -221,7 +225,7 @@ export function splitByTab(orders: OrderRow[], tab: PanelTab): OrderRow[] {
   return orders.filter((o) => (tab === "pendientes" ? active(o) : !active(o)));
 }
 
-/** De dónde vino el pedido: la página (en línea) o una venta en persona (local). */
+/** De dónde vino el pedido: en línea (la página y los de WhatsApp capturados en la caja) o una venta en persona (local). */
 export type Origin = "todas" | "linea" | "local";
 export const originTabs: { id: Origin; label: string }[] = [
   { id: "todas", label: "Todas" },
