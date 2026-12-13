@@ -35,7 +35,10 @@ describe("parseLocalSaleStatus", () => {
   it("activa: fila de hoy sin ended_at", () => {
     expect(
       parseLocalSaleStatus([{ day: "2026-12-06", place: "Plaza", started_at: "2026-12-06T16:00:00Z", ended_at: null }], null),
-    ).toEqual({ state: "on", place: "Plaza", city: "", since: "2026-12-06T16:00:00Z" });
+    ).toEqual({ state: "on", place: "Plaza", city: "", since: "2026-12-06T16:00:00Z", endsAt: "" });
+    expect(
+      parseLocalSaleStatus([{ day: "2026-12-06", place: "", ends_at: "20:00:00", started_at: "2026-12-06T16:00:00Z", ended_at: null }], null),
+    ).toMatchObject({ endsAt: "20:00" });
   });
 
   it("apagada: sin fila o con ended_at", () => {

@@ -69,7 +69,7 @@ describe("tolerancia a que falte la columna city (SQL de zonas sin correr)", () 
       }),
     };
     await expect(findActiveLocalSale(db, NOW)).resolves.toEqual({ day: "2026-12-06", place: "Plaza", city: "" });
-    expect(asked).toEqual(["day, place, city", "day, place"]);
+    expect(asked).toEqual(["day, place, city, ends_at", "day, place, city", "day, place"]);
   });
 
   it("lee la zona cuando la columna existe", async () => {
@@ -95,8 +95,9 @@ describe("tolerancia a que falte la columna city (SQL de zonas sin correr)", () 
       place: "Plaza",
       city: "",
       since: "2026-12-06T16:00:00Z",
+      endsAt: "",
     });
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
   });
 
   it("si ambas consultas fallan, el panel avisa que falta el SQL", async () => {
@@ -104,5 +105,50 @@ describe("tolerancia a que falte la columna city (SQL de zonas sin correr)", () 
       from: () => ({ select: () => ({ eq: () => ({ limit: async () => ({ data: null, error: { message: "x" } }) }) }) }),
     };
     await expect(readLocalSaleStatus(db, NOW)).resolves.toEqual({ state: "unavailable" });
+  });
+});
+
+describe("hora final de la venta (columna ends_at)", () => {
+  it("la venta local trae su hora final (Postgres la da como HH:MM:SS)", async () => {
+    const { db } = fakeDb({ data: { day: "2026-12-06", place: "Plaza", city: "", ends_at: "20:00:00" }, error: null });
+    await expect(findActiveLocalSale(db, NOW)).resolves.toEqual({ day: "2026-12-06", place: "Plaza", city: "", endsAt: "20:00" });
+  });
+
+  it("sin la columna (falta el SQL de hora final) reintenta sin ella y sigue funcionando", async () => {
+    const asked: string[] = [];
+    const db: LocalSaleReader = {
+      from: () => ({
+        select: (columns) => {
+          asked.push(columns);
+          const result = columns.includes("ends_at")
+            ? { data: null, error: { message: 'column "ends_at" does not exist' } }
+            : { data: { day: "2026-12-06", place: "Plaza", city: "" }, error: null };
+          return { eq: () => ({ is: () => ({ maybeSingle: async () => result }) }) };
+        },
+      }),
+    };
+    await expect(findActiveLocalSale(db, NOW)).resolves.toEqual({ day: "2026-12-06", place: "Plaza", city: "" });
+    expect(asked).toEqual(["day, place, city, ends_at", "day, place, city"]);
+  });
+
+  it("una hora inválida se ignora", async () => {
+    const { db } = fakeDb({ data: { day: "2026-12-06", place: "", ends_at: "25:99" }, error: null });
+    expect((await findActiveLocalSale(db, NOW))?.endsAt).toBeUndefined();
+  });
+
+  it("el panel y la caja ven la hora final de la venta activa", async () => {
+    const db: LocalSaleStaffReader = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            limit: async () => ({
+              data: [{ day: "2026-12-06", place: "Plaza", city: "", ends_at: "20:30:00", started_at: "2026-12-06T16:00:00Z", ended_at: null }],
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    };
+    await expect(readLocalSaleStatus(db, NOW)).resolves.toMatchObject({ state: "on", endsAt: "20:30" });
   });
 });

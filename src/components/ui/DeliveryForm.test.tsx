@@ -114,3 +114,29 @@ describe("DeliveryForm con horarios por punto", () => {
     expect(screen.getByText("Entrega a las 4:30 pm.")).toBeTruthy();
   });
 });
+
+describe("DeliveryForm con hora final de la venta local", () => {
+  const withEnd: LocalSaleDay = { ...sale, endsAt: "20:00" };
+  const datesEnd = deliveryDatesFor(today, withEnd);
+  const base = { ...emptyDetails, dayKey: "2026-12-06" };
+
+  function render2(pointId: string) {
+    render(<DeliveryForm details={{ ...base, pointId }} onChange={vi.fn()} dates={datesEnd} errors={{}} localSale={withEnd} />);
+  }
+
+  it("la opción de recoger en la venta dice hasta qué hora, en lugar de 'por confirmar'", () => {
+    render2("");
+    expect(screen.getByText(/hasta las 8:00 pm/)).toBeTruthy();
+    expect(screen.queryByText(/horario por confirmar por WhatsApp/)).toBeNull();
+  });
+
+  it("elegido recoger en la venta, avisa 'Recoge hoy hasta las 8:00 pm.'", () => {
+    render2(LOCAL_POINT_ID);
+    expect(screen.getByText("Recoge hoy hasta las 8:00 pm.")).toBeTruthy();
+  });
+
+  it("elegido un punto de entrega para hoy, avisa que es después de esa hora y se confirma", () => {
+    render2(deliveryPoints[0].id);
+    expect(screen.getByText(/Entrega hoy después de las 8:00 pm\. Te confirmamos el horario por WhatsApp\./)).toBeTruthy();
+  });
+});

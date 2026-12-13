@@ -35,6 +35,14 @@ function entregaTexto(point: DeliveryPoint, dayKey: string | undefined, times: D
   return t ? `Entrega a las ${formatHour(t)}.` : `Entregas de ${point.hours}.`;
 }
 
+/** Aviso bajo "Hoy": con hora final de la venta dice hasta cuándo se recoge o desde cuándo se entrega. */
+function specialHoursNote(endsAt: string | undefined, atSale: boolean): string {
+  if (!endsAt) return entregaVentaLocal.hoursNote;
+  return atSale
+    ? `${entregaVentaLocal.pickupUntil} ${formatHour(endsAt)}.`
+    : `${entregaVentaLocal.deliveryAfter} ${formatHour(endsAt)}. ${entregaVentaLocal.deliveryAfterNote}`;
+}
+
 /** Datos del pedido: nombre, día, punto de entrega, forma de pago y comentarios. */
 export function DeliveryForm({ details, onChange, dates, errors, localSale = null, forStaff = false }: Props) {
   const id = useId();
@@ -63,7 +71,7 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
       checked={details.pointId === LOCAL_POINT_ID}
       onChange={() => selectPoint(LOCAL_POINT_ID)}
       describedBy={errors.pointId ? `${id}-point-err` : undefined}
-      detail={[localSale.place, entregaVentaLocal.detail].filter(Boolean).join(" · ")}
+      detail={[localSale.place, localSale.endsAt ? `hasta las ${formatHour(localSale.endsAt)}` : entregaVentaLocal.detail].filter(Boolean).join(" · ")}
     >
       {entregaVentaLocal.label}
     </RadioCard>
@@ -190,7 +198,7 @@ export function DeliveryForm({ details, onChange, dates, errors, localSale = nul
           </div>
         )}
         {selectedDate?.special ? (
-          <p className="mt-2 text-base text-brand-cocoaMuted">{entregaVentaLocal.hoursNote}</p>
+          <p className="mt-2 text-base text-brand-cocoaMuted">{specialHoursNote(selectedDate.special.endsAt, details.pointId === LOCAL_POINT_ID)}</p>
         ) : (
           point && <p className="mt-2 text-base text-brand-cocoaMuted">{entregaTexto(point, selectedDate?.key, times)}</p>
         )}

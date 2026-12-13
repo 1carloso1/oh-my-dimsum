@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { OTHER_GROUP_LABEL, deliveryCities } from "@/lib/data/schedule";
 import { localSaleLimits, type LocalSaleStatus } from "@/lib/localSale";
+import { formatHour } from "@/lib/deliveryTimes";
 import { formatTime } from "@/lib/panel/orders";
-import { endLocalSale, startLocalSale } from "./localSaleActions";
+import { endLocalSale, setLocalSaleEnd, startLocalSale } from "./localSaleActions";
 
 const btn =
   "min-h-11 rounded-full px-5 py-2 font-display text-base font-bold ring-2 transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa disabled:opacity-50";
@@ -21,9 +22,10 @@ export function LocalSaleControl({ status }: { status: LocalSaleStatus }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
-  const [step, setStep] = useState<"idle" | "starting" | "ending">("idle");
+  const [step, setStep] = useState<"idle" | "starting" | "ending" | "hour">("idle");
   const [place, setPlace] = useState("");
   const [city, setCity] = useState("");
+  const [endsAt, setEndsAt] = useState("");
 
   const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>) =>
     start(async () => {
@@ -33,6 +35,7 @@ export function LocalSaleControl({ status }: { status: LocalSaleStatus }) {
         setStep("idle");
         setPlace("");
         setCity("");
+        setEndsAt("");
       } else setError(result.error);
       router.refresh();
     });
@@ -60,14 +63,28 @@ export function LocalSaleControl({ status }: { status: LocalSaleStatus }) {
           </p>
           <p className="mt-0.5 text-base text-brand-cocoaMuted">
             {on
-              ? `${status.since ? `Desde las ${formatTime(status.since)}` : "Hoy"}${status.city ? ` · ${status.city}` : ""}${status.place ? ` · ${status.place}` : ""}. En la página ya se puede pedir para hoy.`
+              ? `${status.since ? `Desde las ${formatTime(status.since)}` : "Hoy"}${status.city ? ` · ${status.city}` : ""}${status.place ? ` · ${status.place}` : ""}. En la página ya se puede pedir para hoy${status.endsAt ? `, hasta las ${formatHour(status.endsAt)}` : ""}.`
               : "Al empezarla, en la página se puede pedir para hoy (recoger en la venta o en un punto de entrega)."}
           </p>
         </div>
         {step === "idle" && (
-          <button type="button" onClick={() => setStep(on ? "ending" : "starting")} className={on ? quiet : primary}>
-            {on ? "Terminar venta local" : "Empezar venta local"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {on && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEndsAt(status.endsAt);
+                  setStep("hour");
+                }}
+                className={quiet}
+              >
+                {status.endsAt ? "Cambiar hora final" : "Poner hora final"}
+              </button>
+            )}
+            <button type="button" onClick={() => setStep(on ? "ending" : "starting")} className={on ? quiet : primary}>
+              {on ? "Terminar venta local" : "Empezar venta local"}
+            </button>
+          </div>
         )}
       </div>
 
@@ -76,7 +93,7 @@ export function LocalSaleControl({ status }: { status: LocalSaleStatus }) {
           className="mt-3 space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => startLocalSale(place, city));
+            run(() => startLocalSale(place, city, endsAt));
           }}
         >
           <label htmlFor="local-sale-place" className="block text-base font-semibold text-brand-cocoa">
@@ -114,8 +131,21 @@ export function LocalSaleControl({ status }: { status: LocalSaleStatus }) {
               ))}
             </div>
           </fieldset>
+          <div className="pt-1">
+            <label htmlFor="local-sale-ends" className="block text-base font-semibold text-brand-cocoa">
+              ¿Hasta qué hora vendes hoy? (opcional)
+            </label>
+            <input
+              id="local-sale-ends"
+              type="time"
+              value={endsAt}
+              onChange={(e) => setEndsAt(e.target.value)}
+              className="mt-1 min-h-11 rounded-2xl border-2 border-brand-blush bg-white px-3 py-2 text-lg text-brand-cocoa focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
+            />
+          </div>
           <p className="text-sm text-brand-cocoaMuted">
-            El lugar y la zona se le muestran al cliente en "Recoger en la venta local", junto a los puntos de esa ciudad.
+            El lugar y la zona se le muestran al cliente en "Recoger en la venta local", junto a los puntos de esa ciudad. Con la hora
+            final dice "Recoge hoy hasta las…", y te avisamos 30 minutos antes y si te atrasas.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={pending} className={primary}>
@@ -125,6 +155,40 @@ export function LocalSaleControl({ status }: { status: LocalSaleStatus }) {
               Cancelar
             </button>
           </div>
+        </form>
+      )}
+
+      {step === "hour" && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => setLocalSaleEnd(endsAt));
+          }}
+        >
+          <div>
+            <label htmlFor="local-sale-ends-edit" className="block text-base font-semibold text-brand-cocoa">
+              ¿Hasta qué hora vendes hoy?
+            </label>
+            <input
+              id="local-sale-ends-edit"
+              type="time"
+              value={endsAt}
+              onChange={(e) => setEndsAt(e.target.value)}
+              className="mt-1 min-h-11 rounded-2xl border-2 border-brand-blush bg-white px-3 py-2 text-lg text-brand-cocoa focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa"
+            />
+          </div>
+          <button type="submit" disabled={pending || !endsAt} className={primary}>
+            {pending ? "Guardando…" : "Guardar"}
+          </button>
+          {status.state === "on" && status.endsAt && (
+            <button type="button" disabled={pending} onClick={() => run(() => setLocalSaleEnd(""))} className={quiet}>
+              Quitar hora
+            </button>
+          )}
+          <button type="button" disabled={pending} onClick={() => setStep("idle")} className={quiet}>
+            Cancelar
+          </button>
         </form>
       )}
 

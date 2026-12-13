@@ -20,7 +20,7 @@ export interface DeliveryDate {
   /** Día de la semana (0 = domingo … 6 = sábado). */
   weekday: number;
   /** Solo en HOY cuando hay venta local activa: con el lugar donde se vende ("" si no se escribió). */
-  special?: { place: string };
+  special?: { place: string; /** Hora final de la venta local ("20:00"), si se puso. */ endsAt?: string };
 }
 
 const weekdayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long" });
@@ -87,7 +87,7 @@ export function deliveryDatesFor(now: Date, sale: LocalSaleDay | null): Delivery
   if (!sale || sale.day !== keyOfDate(now)) return regular;
   const label = `${capitalize(weekdayFmt.format(now))} ${now.getDate()} ${monthFmt.format(now).replace(".", "")}`;
   return [
-    { key: sale.day, label: `${entregaVentaLocal.dayPrefix} · ${label}`, weekday: now.getDay(), special: { place: sale.place } },
+    { key: sale.day, label: `${entregaVentaLocal.dayPrefix} · ${label}`, weekday: now.getDay(), special: sale.endsAt ? { place: sale.place, endsAt: sale.endsAt } : { place: sale.place } },
     ...regular,
   ];
 }

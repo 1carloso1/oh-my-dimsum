@@ -1,4 +1,5 @@
 import { deliveryCities } from "@/lib/data/schedule";
+import { normalizeTime } from "@/lib/deliveryTimes";
 
 /**
  * Venta local: un día en que se vende en persona y también se aceptan pedidos en línea "para hoy"
@@ -11,6 +12,8 @@ export interface LocalSaleDay {
   place: string;
   /** Zona de los puntos de entrega donde cae la venta (una de `deliveryCities`); "" = "Otra". */
   city?: string;
+  /** Hora final de la venta ("20:00"); "" o ausente si no se puso (entonces el horario es "por confirmar"). */
+  endsAt?: string;
 }
 
 export const localSaleLimits = { place: 80 } as const;
@@ -24,7 +27,9 @@ export function parseLocalSale(raw: unknown): LocalSaleDay | null {
   if (typeof r.day !== "string" || !dayRe.test(r.day)) return null;
   const place = typeof r.place === "string" ? r.place.trim().slice(0, localSaleLimits.place) : "";
   const city = typeof r.city === "string" && deliveryCities.includes(r.city.trim()) ? r.city.trim() : "";
-  return { day: r.day, place, city };
+  const endsAt = normalizeTime(r.ends_at ?? r.endsAt) ?? "";
+  // Sin hora no se agrega la clave: así la venta local de antes se ve exactamente igual
+  return endsAt ? { day: r.day, place, city, endsAt } : { day: r.day, place, city };
 }
 
 /** Respuesta de `GET /api/venta-local`: `{ sale: { day, place } | null }`. */
@@ -36,7 +41,7 @@ export function parseLocalSaleResponse(json: unknown): LocalSaleDay | null {
 /** Estado que se muestra en el panel y la caja. */
 export type LocalSaleStatus =
   | { state: "off" }
-  | { state: "on"; place: string; city: string; since: string }
+  | { state: "on"; place: string; city: string; since: string; endsAt: string }
   /** No se pudo consultar (casi siempre: falta correr el SQL de venta local). */
   | { state: "unavailable" };
 
@@ -49,5 +54,11 @@ export function parseLocalSaleStatus(data: unknown, error: unknown): LocalSaleSt
   if (r.ended_at) return { state: "off" };
   const sale = parseLocalSale(r);
   if (!sale) return { state: "off" };
-  return { state: "on", place: sale.place, city: sale.city ?? "", since: typeof r.started_at === "string" ? r.started_at : "" };
+  return {
+    state: "on",
+    place: sale.place,
+    city: sale.city ?? "",
+    since: typeof r.started_at === "string" ? r.started_at : "",
+    endsAt: sale.endsAt ?? "",
+  };
 }

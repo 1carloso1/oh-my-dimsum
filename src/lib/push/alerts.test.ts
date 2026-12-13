@@ -90,3 +90,49 @@ describe("computeAlerts: qué cuenta", () => {
     expect(alertConfig).toEqual({ reminderMin: 30, lateToleranceMin: 10, lateRepeatMin: 30, lateMaxAlerts: 3 });
   });
 });
+
+describe("computeAlerts: venta local (hora final)", () => {
+  // Pedidos hechos HOY para hoy: solo existen con venta local activa
+  const local = (over: Partial<DueOrder> = {}): DueOrder => ({
+    deliveryDay: TODAY,
+    deliveryPoint: "Recoger en la venta local: Bazar",
+    status: "nueva",
+    createdDay: TODAY,
+    ...over,
+  });
+  const opts = { localEnd: "20:00" };
+
+  it("recordatorio 30 min antes de la hora final con los pedidos de hoy por entregar", () => {
+    const [a] = computeAlerts(at(19, 35), [local(), local({ status: "lista" })], { defaults: {}, days: {} }, opts);
+    expect(a.message).toMatchObject({ title: "Venta local: termina a las 8:00 pm", body: "2 pedidos por entregar." });
+    expect(a.key).toBe(`recordatorio:${TODAY}:venta-local:20:00`);
+    expect(computeAlerts(at(19, 29), [local()], times, opts).filter((x) => x.key.includes("venta-local"))).toEqual([]);
+  });
+
+  it("atrasado después de la hora final, y se repite como los demás", () => {
+    const [a] = computeAlerts(at(20, 10), [local()], times, opts).filter((x) => x.key.includes("venta-local"));
+    expect(a.message).toMatchObject({ title: "Atrasado: venta local", body: "Terminaba a las 8:00 pm y faltan 1 pedido por entregar." });
+    expect(a.key).toBe(`atrasado:${TODAY}:venta-local:20:00:0`);
+    expect(computeAlerts(at(20, 40), [local()], times, opts).find((x) => x.key.includes("venta-local"))?.key).toBe(`atrasado:${TODAY}:venta-local:20:00:1`);
+  });
+
+  it("un pedido de hoy hecho hoy en un punto fijo cuenta en la venta local, no en la hora del punto", () => {
+    // Sábado 3:30 pm: Sam's tiene su hora (3 pm) y ya pasó; este pedido NO debe dar "atrasado de Sam's"
+    const delSams = local({ deliveryPoint: lugar(sams) });
+    const alerts = computeAlerts(at(15, 40), [delSams], times, opts);
+    expect(alerts.some((a) => a.key.includes(sams.id))).toBe(false);
+    const tarde = computeAlerts(at(20, 15), [delSams], times, opts);
+    expect(tarde.map((a) => a.message.title)).toEqual(["Atrasado: venta local"]);
+  });
+
+  it("los pedidos de siempre (hechos otro día) siguen con la hora de su punto aunque haya venta local", () => {
+    const regular = order(sams, { createdDay: "2026-12-10" });
+    const alerts = computeAlerts(at(14, 40), [regular, local()], times, opts);
+    expect(alerts.map((a) => a.message.title)).toEqual(["Hoy a las 3:00 pm: Sam's Club"]);
+  });
+
+  it("sin hora final no hay avisos de venta local, y entregados/cancelados no cuentan", () => {
+    expect(computeAlerts(at(19, 40), [local()], times)).toEqual([]);
+    expect(computeAlerts(at(19, 40), [local({ status: "entregada" }), local({ status: "cancelada" })], times, opts)).toEqual([]);
+  });
+});

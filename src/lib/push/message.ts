@@ -72,3 +72,18 @@ export function lateMessage(label: string, time: string, pending: number, key: s
     tag: key,
   };
 }
+
+/** Venta local: faltan pocos minutos para la hora final y hay pedidos de hoy por entregar. */
+export function localReminderMessage(endsAt: string, pending: number, key: string): PushMessage {
+  return { title: `Venta local: termina a las ${formatHour(endsAt)}`, body: `${porEntregar(pending)}.`, url: "/panel", tag: key };
+}
+
+/** Venta local: ya pasó la hora final y siguen pedidos de hoy sin entregar. */
+export function localLateMessage(endsAt: string, pending: number, key: string): PushMessage {
+  return {
+    title: "Atrasado: venta local",
+    body: `Terminaba a las ${formatHour(endsAt)} y faltan ${porEntregar(pending)}.`,
+    url: "/panel",
+    tag: key,
+  };
+}

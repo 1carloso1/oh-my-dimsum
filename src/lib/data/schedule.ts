@@ -68,8 +68,12 @@ export const entregaVentaLocal = {
   detail: "horario por confirmar por WhatsApp",
   /** Antes de la fecha de hoy en el selector de día: "Hoy · Jueves 3 dic". */
   dayPrefix: "Hoy",
-  /** Aviso bajo el día cuando se elige hoy. */
+  /** Aviso bajo el día cuando se elige hoy (sin hora final de la venta). */
   hoursNote: "Te confirmamos el horario por WhatsApp.",
+  /** Con hora final: recoger en la venta ("Recoge hoy hasta las 8:00 pm.") y entregar en un punto al terminar. */
+  pickupUntil: "Recoge hoy hasta las",
+  deliveryAfter: "Entrega hoy después de las",
+  deliveryAfterNote: "Te confirmamos el horario por WhatsApp.",
   /** "Otra ubicación" necesita confirmarse con tiempo: con hoy elegido se deshabilita y dice por qué. */
   otherUnavailable: "No disponible para hoy. Elige otro día.",
 };

@@ -1,5 +1,5 @@
 import type { OrderDetails, PaymentMethod } from "@/types";
-import { hoursText, noTimes, type DeliveryTimes } from "@/lib/deliveryTimes";
+import { formatHour, hoursText, noTimes, type DeliveryTimes } from "@/lib/deliveryTimes";
 import { paymentMethods } from "@/lib/data/payments";
 import { LOCAL_POINT_ID, OTHER_POINT_ID, deliveryPoints, entregaOtra, entregaVentaLocal } from "@/lib/data/schedule";
 import { datesForPointId, type DeliveryDate } from "@/lib/deliveryDates";
@@ -73,6 +73,13 @@ export function describeOrderInfo(
   const point = deliveryPoints.find((p) => p.id === details.pointId);
   // Hoy (venta local): el horario no es el fijo de los puntos, se acuerda por WhatsApp.
   const noFixedHours = other || date.special !== undefined;
+  // Con hora final de la venta: recoger en la venta es "hasta las X"; en un punto, "después de las X"
+  const endsAt = date.special?.endsAt;
+  const specialHours = endsAt
+    ? local
+      ? `${date.label}, hasta las ${formatHour(endsAt)}`
+      : `${date.label}, después de las ${formatHour(endsAt)} (horario por confirmar)`
+    : null;
   const localPlace = [entregaVentaLocal.label, date.special?.place].filter(Boolean).join(": ");
   const placeShort = local
     ? localPlace
@@ -81,7 +88,7 @@ export function describeOrderInfo(
       : `${point!.label} (${point!.city})`;
   return {
     name: details.name.trim(),
-    delivery: noFixedHours ? `${date.label} (horario por confirmar)` : `${date.label}, ${hoursText(point, date.key, times)}`,
+    delivery: specialHours ?? (noFixedHours ? `${date.label} (horario por confirmar)` : `${date.label}, ${hoursText(point, date.key, times)}`),
     place: other ? `${placeShort} (${entregaOtra?.detail ?? "por confirmar"})` : placeShort,
     placeShort,
     payment: paymentMethods.find((m) => m.id === details.payment)!.label,

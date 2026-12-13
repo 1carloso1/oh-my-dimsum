@@ -25,8 +25,9 @@ export function todayKey(now: Date = new Date()): string {
 export async function findActiveLocalSale(db: LocalSaleReader, now: Date = new Date()): Promise<LocalSaleDay | null> {
   const query = (columns: string) =>
     db.from("local_sale_days").select(columns).eq("day", todayKey(now)).is("ended_at", null).maybeSingle();
-  let { data, error } = await query("day, place, city");
-  // Todavía sin la columna `city` (falta correr el SQL de zonas): la venta local sigue funcionando, sin zona.
+  let { data, error } = await query("day, place, city, ends_at");
+  // Todavía sin la columna `ends_at` (falta el SQL de hora final) o `city` (SQL de zonas): sigue funcionando sin ellas.
+  if (error) ({ data, error } = await query("day, place, city"));
   if (error) ({ data, error } = await query("day, place"));
   if (error) throw new Error(error.message);
   return parseLocalSale(data);
@@ -43,10 +44,11 @@ export interface LocalSaleStaffReader {
   };
 }
 
-/** Lee la venta local de hoy para el panel y la caja, con la misma tolerancia a que falte la columna `city`. */
+/** Lee la venta local de hoy para el panel y la caja, con la misma tolerancia a que falten las columnas nuevas. */
 export async function readLocalSaleStatus(db: LocalSaleStaffReader, now: Date = new Date()) {
   const query = (columns: string) => db.from("local_sale_days").select(columns).eq("day", todayKey(now)).limit(1);
-  let res = await query("day, place, city, started_at, ended_at");
+  let res = await query("day, place, city, ends_at, started_at, ended_at");
+  if (res.error) res = await query("day, place, city, started_at, ended_at");
   if (res.error) res = await query("day, place, started_at, ended_at");
   return parseLocalSaleStatus(res.data, res.error);
 }

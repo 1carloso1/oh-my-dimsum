@@ -19,6 +19,7 @@ const read = (suffix: string) =>
 const migration = read("_pedidos.sql");
 const ventaLocal = read("_venta_local.sql");
 const ventaLocalZona = read("_venta_local_zona.sql");
+const ventaLocalHora = read("_venta_local_hora.sql");
 const pedidosWhatsapp = read("_pedidos_whatsapp.sql");
 const horariosEntrega = read("_horarios_entrega.sql");
 const notificaciones = read("_notificaciones.sql");
@@ -73,6 +74,8 @@ beforeAll(async () => {
   await db.exec(ventaLocal);
   expect(ventaLocalZona, "no se encontró supabase/migrations/*_venta_local_zona.sql").toBeTruthy();
   await db.exec(ventaLocalZona);
+  expect(ventaLocalHora, "no se encontró supabase/migrations/*_venta_local_hora.sql").toBeTruthy();
+  await db.exec(ventaLocalHora);
   expect(pedidosWhatsapp, "no se encontró supabase/migrations/*_pedidos_whatsapp.sql").toBeTruthy();
   await db.exec(pedidosWhatsapp);
   expect(horariosEntrega, "no se encontró supabase/migrations/*_horarios_entrega.sql").toBeTruthy();
@@ -535,5 +538,21 @@ describe("notificaciones push", () => {
         db.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ($1,$2,$3)", ["https://x/" + "a".repeat(1001), ...keys]),
       ),
     ).rejects.toThrow(/check/);
+  });
+});
+
+describe("hora final de la venta local", () => {
+  it("el personal guarda, cambia y quita la hora final (HH:MM:SS); sin hora queda vacía", async () => {
+    await as("authenticated", "carlos@correo.com", () => db.query("insert into public.local_sale_days (day, place) values ('2026-12-27', 'Bazar')"));
+    const sin = await as("authenticated", "carlos@correo.com", () => db.query<{ ends_at: string | null }>("select ends_at from public.local_sale_days where day = '2026-12-27'"));
+    expect(sin.rows[0].ends_at).toBeNull();
+    await as("authenticated", "carlos@correo.com", () => db.query("update public.local_sale_days set ends_at = '20:00' where day = '2026-12-27'"));
+    const con = await as("authenticated", "carlos@correo.com", () => db.query<{ ends_at: string }>("select ends_at from public.local_sale_days where day = '2026-12-27'"));
+    expect(con.rows[0].ends_at).toBe("20:00:00");
+    await as("authenticated", "carlos@correo.com", () => db.query("update public.local_sale_days set ends_at = null where day = '2026-12-27'"));
+  });
+
+  it("correrlo dos veces no truena (if not exists)", async () => {
+    await db.exec(ventaLocalHora);
   });
 });

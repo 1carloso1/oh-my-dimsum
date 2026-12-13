@@ -3,8 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { site } from "@/lib/data/site";
 import { zonaHoraria } from "@/lib/data/schedule";
 import { keyOfDate, nowInZone } from "@/lib/deliveryDates";
-import { hoursText, noTimes, readDeliveryTimes, timeFor, type DeliveryTimesReader } from "@/lib/deliveryTimes";
+import { noTimes, normalizeTime, readDeliveryTimes, timeFor, type DeliveryTimesReader } from "@/lib/deliveryTimes";
 import type { DueOrder } from "./alerts";
+import { todayKey } from "@/lib/orders/localSale";
 import { runDueAlerts } from "./due";
 import { newOrderMessage, pointOfPlace, type NewOrderInfo, type PushMessage } from "./message";
 import { notifyStaff, type SubscriptionStore } from "./send";
@@ -69,13 +70,24 @@ export async function runScheduledAlerts() {
     loadOrders: async (today) => {
       const { data, error } = await admin
         .from("orders")
-        .select("status, delivery_day, delivery_point")
+        .select("status, delivery_day, delivery_point, created_at")
         .eq("delivery_day", today)
         .in("status", ["nueva", "preparando", "lista"]);
       if (error) throw new Error(error.message);
       return (data ?? []).map(
-        (r): DueOrder => ({ status: String(r.status), deliveryDay: r.delivery_day ?? null, deliveryPoint: r.delivery_point ?? null }),
+        (r): DueOrder => ({
+          status: String(r.status),
+          deliveryDay: r.delivery_day ?? null,
+          deliveryPoint: r.delivery_point ?? null,
+          // Día (hora del negocio) en que se hizo: un pedido para hoy hecho hoy es de venta local
+          createdDay: typeof r.created_at === "string" ? todayKey(new Date(r.created_at)) : null,
+        }),
       );
+    },
+    loadLocalEnd: async (today) => {
+      // La hora final cuenta aunque ya se haya cerrado la venta en línea: los pedidos hechos siguen por entregar
+      const { data, error } = await admin.from("local_sale_days").select("ends_at").eq("day", today).maybeSingle();
+      return error ? null : normalizeTime(data?.ends_at);
     },
     claim: async (key) => {
       // Solo la primera vez que se inserta la clave regresa una fila

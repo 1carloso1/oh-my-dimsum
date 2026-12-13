@@ -26,6 +26,11 @@ describe("deliveryDatesFor", () => {
     expect(dates[0]).toMatchObject({ label: "Hoy · Domingo 6 dic", special: { place: "Bazar Plaza" } });
   });
 
+  it("la hora final de la venta viaja en la fecha de hoy", () => {
+    const dates = deliveryDatesFor(today, { ...sale, endsAt: "20:00" });
+    expect(dates[0].special).toEqual({ place: "Bazar Plaza", endsAt: "20:00" });
+  });
+
   it("una venta local de otro día no se ofrece", () => {
     expect(deliveryDatesFor(today, { day: "2026-12-05", place: "" }).some((d) => d.special)).toBe(false);
     expect(deliveryDatesFor(today, { day: "2026-12-07", place: "" }).some((d) => d.special)).toBe(false);
@@ -185,5 +190,30 @@ describe("createWebOrder con venta local", () => {
     const r = await createWebOrder(body({ pointId: point.id, dayKey: "2026-12-10" }), d);
     expect(r.status).toBe(200);
     expect(find).not.toHaveBeenCalled();
+  });
+});
+
+describe("describeOrderInfo con hora final de la venta", () => {
+  const withEnd = deliveryDatesFor(today, { ...sale, endsAt: "20:00" });
+  const base = { ...emptyDetails, name: "Ana", payment: "efectivo" as const, dayKey: "2026-12-06" };
+
+  it("recoger en la venta dice hasta qué hora", () => {
+    expect(describeOrderInfo({ ...base, pointId: LOCAL_POINT_ID }, withEnd)!.delivery).toBe("Hoy · Domingo 6 dic, hasta las 8:00 pm");
+  });
+
+  it("en un punto de entrega dice después de qué hora (y que se confirma)", () => {
+    expect(describeOrderInfo({ ...base, pointId: point.id }, withEnd)!.delivery).toBe(
+      "Hoy · Domingo 6 dic, después de las 8:00 pm (horario por confirmar)",
+    );
+  });
+
+  it("sin hora final sigue diciendo 'horario por confirmar'", () => {
+    const sin = deliveryDatesFor(today, sale);
+    expect(describeOrderInfo({ ...base, pointId: LOCAL_POINT_ID }, sin)!.delivery).toBe("Hoy · Domingo 6 dic (horario por confirmar)");
+  });
+
+  it("un día de siempre no cambia aunque haya hora final", () => {
+    const d = describeOrderInfo({ ...base, dayKey: "2026-12-10", pointId: point.id }, withEnd)!;
+    expect(d.delivery).toBe(`Jueves 10 dic, ${point.hours}`);
   });
 });

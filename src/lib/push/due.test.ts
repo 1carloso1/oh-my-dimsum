@@ -13,6 +13,7 @@ function deps(now: Date, over: Partial<DueDeps> = {}) {
     now: () => now,
     loadTimes: vi.fn(async () => times),
     loadOrders: vi.fn(async () => orders),
+    loadLocalEnd: vi.fn(async () => null),
     claim: vi.fn(async (k) => (claimed.has(k) ? false : (claimed.add(k), true))),
     notify: vi.fn(async () => ({ sent: 1 })),
     ...over,
@@ -50,5 +51,22 @@ describe("runDueAlerts", () => {
     });
     expect(await runDueAlerts(d)).toEqual({ due: 1, sent: 1 });
     expect(order).toEqual(["claim", "notify"]);
+  });
+});
+
+describe("runDueAlerts con venta local", () => {
+  const hoy = "2026-12-12";
+  const ventaLocal = [{ deliveryDay: hoy, deliveryPoint: "Recoger en la venta local: Bazar", status: "nueva", createdDay: hoy }];
+
+  it("avisa contra la hora final de la venta y la pide para hoy", async () => {
+    const d = deps(new Date(2026, 11, 12, 19, 40), { loadOrders: async () => ventaLocal, loadLocalEnd: vi.fn(async () => "20:00") });
+    expect(await runDueAlerts(d)).toEqual({ due: 1, sent: 1 });
+    expect(d.loadLocalEnd).toHaveBeenCalledWith(hoy);
+    expect(d.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Venta local: termina a las 8:00 pm" }));
+  });
+
+  it("sin hora final no hay aviso de venta local", async () => {
+    const d = deps(new Date(2026, 11, 12, 19, 40), { loadOrders: async () => ventaLocal });
+    expect(await runDueAlerts(d)).toEqual({ due: 0, sent: 0 });
   });
 });

@@ -8,7 +8,9 @@ Avisos del sistema (como los de WhatsApp) en el teléfono o la computadora del p
 | **Recordatorio** | 30 minutos antes de la hora de un punto, si ese día hay pedidos por entregar ahí. "Hoy a las 3:00 pm: Sam's Club — 4 pedidos por entregar." |
 | **Atrasado** | 10 minutos después de la hora, si siguen pedidos sin entregar (en estado nueva, preparando o lista). Se repite cada 30 minutos, máximo 3 veces. |
 
-Los recordatorios y los atrasados usan las horas de **Panel → Horarios** (la de siempre y el ajuste del día). Un punto sin hora capturada no genera esos avisos.
+**Venta local:** si al empezar la venta local pones **"¿Hasta qué hora vendes hoy?"** (o con "Poner hora final" / "Cambiar hora final" durante el día), los pedidos hechos hoy para hoy se cuentan contra esa hora: "Venta local: termina a las 8:00 pm — 3 pedidos por entregar" 30 minutos antes, y "Atrasado: venta local" después. Para eso corre una vez `supabase/migrations/20261212220000_venta_local_hora.sql`. Sin hora final no hay avisos de venta local.
+
+Los recordatorios y los atrasados de los puntos fijos usan las horas de **Panel → Horarios** (la de siempre y el ajuste del día). Un punto sin hora capturada no genera esos avisos.
 Los tiempos (30 min, 10 min, cada 30 min, 3 veces) están en `alertConfig`, en `src/lib/push/alerts.ts`.
 
 ## Configuración (una sola vez)
