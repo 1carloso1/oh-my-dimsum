@@ -3,6 +3,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { menuFallbackPhoto, menuSheets } from "./menuSheets";
+import { hero } from "./site";
 import { procesoFoto } from "./process";
 import { testimonios } from "./testimonials";
 
@@ -48,6 +49,8 @@ describe("fotos del sitio", () => {
       menuFallbackPhoto,
       ...testimonios.flatMap((t) => (t.foto ? [t.foto] : [])),
       ...(procesoFoto ? [procesoFoto] : []),
+      hero.image.escritorio,
+      hero.image.movil,
     ];
     for (const p of photos) {
       const file = join(publicDir, p.src);

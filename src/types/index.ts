@@ -21,12 +21,26 @@ export interface NavLink {
   href: string;
 }
 
+/** Una versión de la imagen del hero. Ancho y alto reales de la foto (si no coinciden, se ve deforme). */
+export interface HeroImage {
+  /** Ruta en /public. */
+  src: string;
+  width: number;
+  height: number;
+}
+
 export interface HeroData {
   title: string;
   intro: string;
   ctaLabel: string;
   secondaryLabel: string;
   secondaryHref: string;
+  /** Foto de portada: horizontal para escritorio/tablet y vertical para celular. */
+  image: {
+    alt: string;
+    escritorio: HeroImage;
+    movil: HeroImage;
+  };
 }
 
 /** Producto destacado en la sección "Lo que preparamos". */

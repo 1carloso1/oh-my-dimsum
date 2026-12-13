@@ -31,4 +31,12 @@ export const hero: HeroData = {
   ctaLabel: "Pide por WhatsApp",
   secondaryLabel: "Ver el menú",
   secondaryHref: "#menu",
+  // Para cambiar la foto de portada: sustituye los archivos de public/brand (o cambia la ruta aquí)
+  // y pon el ancho y alto reales. La horizontal deja libre el lado izquierdo (ahí va el texto);
+  // la vertical deja libre la parte de abajo.
+  image: {
+    alt: "Caja de gyozas recién hechas con el sello de Oh My Dimsum, junto a salsa, ensalada y palillos",
+    escritorio: { src: "/brand/hero-escritorio.webp", width: 1344, height: 756 },
+    movil: { src: "/brand/hero-movil.webp", width: 895, height: 1120 },
+  },
 };
