@@ -32,7 +32,22 @@ agotados; si está `oculta`, desaparecen. Una categoría u hoja sin nada visible
 **Agotado solo por hoy:** pon también `sold_out_until` con la fecha de hoy. Pasando ese día (hora de Zacatecas, a la
 medianoche) se reactiva solo. Sin `sold_out_until`, queda agotado hasta que lo regreses a `disponible`.
 
-## Cambiar cosas desde Supabase (mientras llega el panel)
+## Editar desde el panel (Panel → Menú)
+
+En `/panel` hay cuatro pestañas: **Pedidos, Menú, Horarios y Cierre**. En **Menú** puedes, sin tocar SQL:
+
+- **Cambiar el estado** de un producto, una categoría o una pestaña con el selector: *Disponible*, *Agotado hoy* (se reactiva
+  solo a la medianoche), *Agotado (hasta avisar)* u *Oculto*.
+- **Editar** nombre, precio (pesos enteros), descripción y, en platos y paquetes, las piezas.
+- **Agregar** productos, categorías (con su color) y pestañas nuevas.
+- **Subir y bajar** el orden de productos, categorías y pestañas (botones dentro de *Editar*).
+- **Borrar** un producto (con confirmación). Los pedidos ya hechos no cambian. Si solo es temporal, mejor *Oculto*.
+
+Los cambios se guardan al momento; la página pública los muestra en menos de un minuto y la caja y los pedidos al instante.
+Las categorías y pestañas no se borran (se ocultan). Una pestaña nueva usa la mascota como foto hasta que se agregue una en
+`src/lib/data/menuSheets.ts` con el mismo `id`.
+
+## Cambiar cosas desde Supabase (alternativa con SQL)
 
 Table Editor → tabla `menu_items` → editar la celda `status` (o `price`, `name`, `description`). Para ver todo junto y con
 nombres legibles, abre la vista **`menu_resumen`** (muestra hoja, categoría, producto, precio y el estado real de hoy).

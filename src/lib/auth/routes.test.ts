@@ -3,7 +3,7 @@ import { afterLoginPath, isProtectedPath, safeNextPath } from "./routes";
 
 describe("isProtectedPath", () => {
   it("protege el inicio, el panel, la caja y la cocina, y todo lo que cuelga de ellos", () => {
-    for (const p of ["/inicio", "/panel", "/panel/", "/panel/cierre", "/caja", "/caja/nueva", "/cocina", "/cocina/pedidos/3"]) {
+    for (const p of ["/inicio", "/panel", "/panel/", "/panel/cierre", "/panel/menu", "/caja", "/caja/nueva", "/cocina", "/cocina/pedidos/3"]) {
       expect(isProtectedPath(p), p).toBe(true);
     }
   });

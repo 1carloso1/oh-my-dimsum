@@ -51,20 +51,9 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const href = (d: string) => (d === today ? "/panel/cierre" : `/panel/cierre?dia=${d}`);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl bg-brand-bg px-5 py-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-brand-cocoa">Cierre del día</h1>
-          <p className="mt-1 text-base text-brand-cocoaMuted">{user.email}</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/panel" className={buttonClass("outline")}>
-            Pedidos
-          </Link>
-          <Link href="/inicio" className={buttonClass("outline")}>
-            Inicio
-          </Link>
-        </div>
+    <main className="mx-auto max-w-2xl px-5 py-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold text-brand-cocoa">Cierre del día</h1>
       </header>
 
       {/* Día: anterior / actual / siguiente (no se pasa de hoy) */}

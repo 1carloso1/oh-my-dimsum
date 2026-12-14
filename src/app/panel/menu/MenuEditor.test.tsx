@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { codeMenuRows } from "@/lib/menu/fallback";
+
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const actions = {
+  setMenuStatus: vi.fn(),
+  moveMenuRow: vi.fn(),
+  saveMenuItem: vi.fn(),
+  saveMenuCategory: vi.fn(),
+  saveMenuSheet: vi.fn(),
+  addMenuItem: vi.fn(),
+  addMenuCategory: vi.fn(),
+  addMenuSheet: vi.fn(),
+  deleteMenuItem: vi.fn(),
+};
+vi.mock("./actions", () => ({
+  setMenuStatus: (...a: unknown[]) => actions.setMenuStatus(...a),
+  moveMenuRow: (...a: unknown[]) => actions.moveMenuRow(...a),
+  saveMenuItem: (...a: unknown[]) => actions.saveMenuItem(...a),
+  saveMenuCategory: (...a: unknown[]) => actions.saveMenuCategory(...a),
+  saveMenuSheet: (...a: unknown[]) => actions.saveMenuSheet(...a),
+  addMenuItem: (...a: unknown[]) => actions.addMenuItem(...a),
+  addMenuCategory: (...a: unknown[]) => actions.addMenuCategory(...a),
+  addMenuSheet: (...a: unknown[]) => actions.addMenuSheet(...a),
+  deleteMenuItem: (...a: unknown[]) => actions.deleteMenuItem(...a),
+}));
+
+import { MenuEditor } from "./MenuEditor";
+
+const TODAY = "2026-12-14";
+const rows = () => structuredClone(codeMenuRows());
+
+beforeEach(() => {
+  for (const fn of Object.values(actions)) fn.mockResolvedValue({ ok: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const rowOf = (name: string) => screen.getByText(name, { selector: "p" }).closest("li")!;
+
+describe("MenuEditor", () => {
+  it("muestra cada pestaña con sus categorías y productos, con precio y estado", () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    for (const label of ["Platos", "Paquetes", "Congelados", "Extras"]) {
+      expect(screen.getByRole("heading", { level: 2, name: new RegExp(`^${label}`) })).toBeTruthy();
+    }
+    const salsa = rowOf("Porción extra de salsa");
+    expect(within(salsa).getByText("$10")).toBeTruthy();
+    expect((within(salsa).getByLabelText("Estado de Porción extra de salsa") as HTMLSelectElement).value).toBe("disponible");
+  });
+
+  it("cambia el estado de un producto con el selector", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.change(screen.getByLabelText("Estado de Porción extra de salsa"), { target: { value: "hoy" } });
+    await waitFor(() => expect(actions.setMenuStatus).toHaveBeenCalledWith("item", "ex-salsa", "hoy"));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("refleja los estados guardados: agotado hoy, hasta avisar, oculto; un 'hoy' viejo cuenta como disponible", () => {
+    const r = rows();
+    Object.assign(r.items.find((i) => i.id === "ex-salsa")!, { status: "agotado", sold_out_until: TODAY });
+    Object.assign(r.items.find((i) => i.id === "ex-arroz")!, { status: "agotado", sold_out_until: null });
+    Object.assign(r.items.find((i) => i.id === "ex-verduras")!, { status: "oculto" });
+    Object.assign(r.items.find((i) => i.id === "ex-pieza")!, { status: "agotado", sold_out_until: "2026-12-01" });
+    render(<MenuEditor rows={r} today={TODAY} />);
+    const value = (n: string) => (screen.getByLabelText(`Estado de ${n}`) as HTMLSelectElement).value;
+    expect(value("Porción extra de salsa")).toBe("hoy");
+    expect(value("Porción extra de arroz")).toBe("agotado");
+    expect(value("Porción extra de verduras")).toBe("oculto");
+    expect(value("1 pieza de gyoza/dumpling")).toBe("disponible");
+  });
+
+  it("si el servidor rechaza el cambio, vuelve al estado anterior y avisa", async () => {
+    actions.setMenuStatus.mockResolvedValue({ ok: false, error: "Tu sesión no tiene acceso." });
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    const select = screen.getByLabelText("Estado de Porción extra de salsa") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "oculto" } });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Tu sesión no tiene acceso."));
+    expect(select.value).toBe("disponible");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("edita un producto: precio, nombre y descripción", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(within(rowOf("Porción extra de salsa")).getByRole("button", { name: /Editar/ }));
+    fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Salsa extra" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(actions.saveMenuItem).toHaveBeenCalledWith("ex-salsa", expect.objectContaining({ name: "Salsa extra", price: "12" })),
+    );
+    // se cierra al guardar
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull());
+  });
+
+  it("un error al guardar se muestra y deja abierto el formulario", async () => {
+    actions.saveMenuItem.mockResolvedValue({ ok: false, error: "El precio va en pesos enteros, por ejemplo 125." });
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(within(rowOf("Porción extra de salsa")).getByRole("button", { name: /Editar/ }));
+    fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "12.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("pesos enteros"));
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeTruthy();
+  });
+
+  it("solo ofrece 'piezas' en productos que ya las tienen", () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(within(rowOf("Porción extra de salsa")).getByRole("button", { name: /Editar/ }));
+    expect(screen.queryByLabelText(/Piezas a repartir/)).toBeNull();
+    cleanup();
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(within(rowOf("Plato de 6 piezas")).getByRole("button", { name: /Editar/ }));
+    expect((screen.getByLabelText(/Piezas a repartir/) as HTMLInputElement).value).toBe("6");
+  });
+
+  it("agrega un producto nuevo a una categoría", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    const extras = screen.getByRole("region", { name: "Extras", hidden: false });
+    fireEvent.click(within(extras).getByRole("button", { name: "+ Agregar producto" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Salsa de ajo" } });
+    fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }));
+    await waitFor(() => expect(actions.addMenuItem).toHaveBeenCalledWith("extras", expect.objectContaining({ name: "Salsa de ajo", price: "15" })));
+  });
+
+  it("sube y baja productos, categorías y pestañas", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(within(rowOf("Porción extra de salsa")).getByRole("button", { name: /Editar/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Subir Porción extra de salsa" }));
+    await waitFor(() => expect(actions.moveMenuRow).toHaveBeenCalledWith("item", "ex-salsa", "up"));
+  });
+
+  it("borrar pide confirmación antes de llamar a la acción", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(within(rowOf("Porción extra de salsa")).getByRole("button", { name: /Editar/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar producto" }));
+    expect(actions.deleteMenuItem).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(actions.deleteMenuItem).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Borrar producto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, borrar" }));
+    await waitFor(() => expect(actions.deleteMenuItem).toHaveBeenCalledWith("ex-salsa"));
+  });
+
+  it("avisa cuando un producto disponible se ve oculto por su categoría", () => {
+    const r = rows();
+    r.categories.find((c) => c.id === "extras")!.status = "oculto";
+    render(<MenuEditor rows={r} today={TODAY} />);
+    expect(within(rowOf("Porción extra de salsa")).getByText(/No se ve porque su categoría u hoja está así/)).toBeTruthy();
+  });
+
+  it("agrega una categoría y una pestaña", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "+ Agregar categoría" })[0]);
+    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Bebidas" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar categoría" }));
+    await waitFor(() => expect(actions.addMenuCategory).toHaveBeenCalledWith("platos", expect.objectContaining({ title: "Bebidas", tone: "outline" })));
+    cleanup();
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Agregar pestaña" }));
+    fireEvent.change(screen.getByLabelText("Nombre de la pestaña"), { target: { value: "Postres" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar pestaña" }));
+    await waitFor(() => expect(actions.addMenuSheet).toHaveBeenCalledWith({ label: "Postres" }));
+  });
+});

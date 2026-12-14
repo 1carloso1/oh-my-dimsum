@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { buttonClass } from "@/components/ui/Button";
 import { site } from "@/lib/data/site";
 import { isAllowedStaff } from "@/lib/auth/staff";
 import { dateKey } from "@/lib/caja/sales";
@@ -24,7 +23,6 @@ import {
 } from "@/lib/panel/orders";
 import { readLocalSaleStatus, type LocalSaleStaffReader } from "@/lib/orders/localSale";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
-import { signOut } from "../login/actions";
 import { AutoRefresh } from "./AutoRefresh";
 import { PushToggle } from "./PushToggle";
 import { LocalSaleControl } from "./LocalSaleControl";
@@ -76,33 +74,12 @@ export default async function PanelPage({
   const notInStaffTable = !error && staffCheck.data === false;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl bg-brand-bg px-5 py-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-brand-cocoa">Pedidos</h1>
-          <p className="mt-1 text-base text-brand-cocoaMuted">
-            Sesión de <span className="font-semibold text-brand-cocoa">{user.email}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/inicio" className={buttonClass("outline")}>
-            Inicio
-          </Link>
-          <Link href="/panel/horarios" className={buttonClass("outline", "whitespace-nowrap")}>
-            Horarios
-          </Link>
-          <Link href="/panel/cierre" className={buttonClass("outline", "whitespace-nowrap")}>
-            Cierre del día
-          </Link>
-          <form action={signOut}>
-            <button type="submit" className={buttonClass("outline", "whitespace-nowrap")}>
-              Cerrar sesión
-            </button>
-          </form>
-        </div>
+    <main className="mx-auto max-w-2xl px-5 py-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold text-brand-cocoa">Pedidos</h1>
       </header>
 
-      <div className="mt-6 space-y-3">
+      <div className="mt-4 space-y-3">
         <LocalSaleControl status={localSale} />
         <PushToggle publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
       </div>

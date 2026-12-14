@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { buttonClass } from "@/components/ui/Button";
 import { isAllowedStaff } from "@/lib/auth/staff";
 import { site } from "@/lib/data/site";
 import { deliveryPoints, zonaHoraria } from "@/lib/data/schedule";
@@ -29,17 +27,12 @@ export default async function HorariosPage() {
   const items = deliveryPoints.map((point) => ({ point, days: adjustableDays(point, today) }));
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl bg-brand-bg px-5 py-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-brand-cocoa">Horarios de entrega</h1>
-          <p className="mt-1 text-base text-brand-cocoaMuted">
-            La hora a la que llegas a cada punto. El cliente la ve al pedir y en el mensaje de WhatsApp; también sirve para los avisos.
-          </p>
-        </div>
-        <Link href="/panel" className={buttonClass("outline", "whitespace-nowrap")}>
-          Pedidos
-        </Link>
+    <main className="mx-auto max-w-2xl px-5 py-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold text-brand-cocoa">Horarios de entrega</h1>
+        <p className="mt-1 text-base text-brand-cocoaMuted">
+          La hora a la que llegas a cada punto. El cliente la ve al pedir y en el mensaje de WhatsApp; también sirve para los avisos.
+        </p>
       </header>
 
       {error ? (
