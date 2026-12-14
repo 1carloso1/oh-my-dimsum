@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MenuItem, OrderDetails, OrderLine, PieceSplit } from "@/types";
-import { menu } from "@/lib/data/menu";
+import { useMenu } from "@/hooks/useMenu";
 import { emptyDetails } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
 import {
@@ -16,12 +16,12 @@ import {
   type StoredOrder,
 } from "@/lib/orderStorage";
 
-const menuItems = menu.flatMap((c) => c.items);
-
 interface OrderContextValue {
   lines: OrderLine[];
   totalItems: number;
   totalPrice: number;
+  /** Líneas del pedido cuyo producto está agotado ahora (hay que quitarlas para poder enviarlo). */
+  soldOutLines: OrderLine[];
   /** Cuántas unidades de un producto hay en el pedido, sumando todos sus repartos. */
   quantityOf: (itemId: string) => number;
   /**
@@ -71,6 +71,9 @@ export interface StorageKeys {
 const publicKeys: StorageKeys = { order: ORDER_KEY, last: LAST_ORDER_KEY };
 
 export function OrderProvider({ children, storageKeys = publicKeys }: { children: ReactNode; storageKeys?: StorageKeys }) {
+  const { items: menuItems, isSoldOut } = useMenu();
+  // El menú no cambia mientras la página está abierta; se lee por ref para no volver a cargar el pedido guardado.
+  const menuItemsRef = useRef(menuItems);
   const [byKey, setByKey] = useState<Record<string, OrderLine>>({});
   const [details, setDetailsState] = useState<OrderDetails>(emptyDetails);
   const [lastOrder, setLastOrder] = useState<StoredOrder | null>(null);
@@ -118,7 +121,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
   useEffect(() => {
     const saved = parseStored(readStorage(storageKeys.order));
     if (saved) {
-      const restored = restoreLines(saved.lines, menuItems);
+      const restored = restoreLines(saved.lines, menuItemsRef.current);
       setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
       setDetailsState(saved.details);
     }
@@ -151,7 +154,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
 
   const repeatLastOrder = useCallback(() => {
     if (!lastOrder) return;
-    const restored = restoreLines(lastOrder.lines, menuItems);
+    const restored = restoreLines(lastOrder.lines, menuItemsRef.current);
     setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
     // El día ya pasó y la nota era de aquel pedido: se eligen de nuevo.
     setDetailsState({ ...lastOrder.details, dayKey: "", note: "" });
@@ -168,6 +171,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
       lines,
       totalItems: lines.reduce((sum, l) => sum + l.quantity, 0),
       totalPrice: lines.reduce((sum, l) => sum + l.quantity * l.item.price, 0),
+      soldOutLines: lines.filter((l) => isSoldOut(l.item.id)),
       quantityOf: (itemId) => lines.reduce((sum, l) => (l.item.id === itemId ? sum + l.quantity : sum), 0),
       add,
       increment,
@@ -186,7 +190,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
       openBuilder,
       closeBuilder,
     };
-  }, [byKey, details, lastOrder, isOpen, builderItem, add, increment, decrement, removeLine, setDetails, clear, rememberOrder, repeatLastOrder, open, close, openBuilder, closeBuilder]);
+  }, [byKey, details, lastOrder, isOpen, builderItem, menuItems, isSoldOut, add, increment, decrement, removeLine, setDetails, clear, rememberOrder, repeatLastOrder, open, close, openBuilder, closeBuilder]);
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;
 }

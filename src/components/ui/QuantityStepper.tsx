@@ -1,6 +1,7 @@
 "use client";
 
 import type { MenuItem, OrderLine } from "@/types";
+import { useMenu } from "@/hooks/useMenu";
 import { useOrder } from "@/hooks/useOrder";
 import { cn } from "@/lib/utils";
 import { MinusIcon, PlusIcon } from "./Icons";
@@ -28,9 +29,24 @@ function Count({ value }: { value: number }) {
  */
 export function QuantityStepper({ item }: { item: MenuItem }) {
   const { quantityOf, add, decrement, openBuilder } = useOrder();
+  const { isSoldOut } = useMenu();
   const qty = quantityOf(item.id);
   const hasPieces = item.pieces !== undefined;
   const addOne = () => (hasPieces ? openBuilder(item) : add(item));
+
+  // Agotado: no se puede agregar (la etiqueta "Agotado" la pone la lista del menú).
+  if (isSoldOut(item.id) && qty === 0) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={`${item.name}: agotado`}
+        className={cn(btn, "cursor-not-allowed bg-brand-cocoa/10 text-brand-cocoa/40")}
+      >
+        <PlusIcon className="h-5 w-5" />
+      </button>
+    );
+  }
 
   if (qty === 0) {
     return (

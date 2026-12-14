@@ -7,6 +7,8 @@ import { dateKey } from "@/lib/caja/sales";
 import { site } from "@/lib/data/site";
 import { zonaHoraria } from "@/lib/data/schedule";
 import { nowInZone } from "@/lib/deliveryDates";
+import { MenuProvider } from "@/hooks/useMenu";
+import { loadMenu } from "@/lib/menu/server";
 import { readLocalSaleStatus, type LocalSaleStaffReader } from "@/lib/orders/localSale";
 import { ordersSelect, parseOrderRows } from "@/lib/panel/orders";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
@@ -28,7 +30,7 @@ export default async function CajaPage() {
 
   const supabase = await createClient();
   const today = dateKey(nowInZone(zonaHoraria));
-  const [{ data, error }, staffCheck, localSale] = await Promise.all([
+  const [{ data, error }, staffCheck, localSale, menu] = await Promise.all([
     supabase
       .from("orders")
       .select(ordersSelect)
@@ -38,6 +40,7 @@ export default async function CajaPage() {
       .limit(300),
     supabase.rpc("is_staff"),
     readLocalSaleStatus(supabase as unknown as LocalSaleStaffReader),
+    loadMenu(),
   ]);
   const sales = parseOrderRows(data);
     const notStaff = staffCheck.data === false;
@@ -77,7 +80,9 @@ export default async function CajaPage() {
         <LocalSaleControl status={localSale} />
       </div>
 
-      <CajaApp sales={sales} />
+      <MenuProvider menu={menu}>
+        <CajaApp sales={sales} />
+      </MenuProvider>
     </main>
   );
 }

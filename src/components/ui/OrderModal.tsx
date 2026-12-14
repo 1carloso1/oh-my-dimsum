@@ -15,11 +15,13 @@ import { DeliveryForm } from "./DeliveryForm";
 import { CloseIcon, TrashIcon, WhatsAppIcon } from "./Icons";
 import { describeSplit } from "@/lib/orderLines";
 import { LineStepper } from "./QuantityStepper";
+import { SoldOutTag } from "./SoldOutTag";
 
 /** Resumen del pedido en ventana emergente: se revisa y edita antes de enviar el mensaje. */
 export function OrderModal() {
   const {
     lines,
+    soldOutLines,
     totalItems,
     totalPrice,
     removeLine,
@@ -62,6 +64,7 @@ export function OrderModal() {
   const errors = useMemo(() => validateDetails(details, dates), [details, dates]);
   const times = useDeliveryTimes();
   const info = describeOrderInfo(details, dates, times);
+  const hasSoldOut = soldOutLines.length > 0;
   const href = info ? buildWhatsAppLink(buildOrderMessage(lines, totalPrice, info)) : "";
 
   // Con el registro activo el pedido se guarda primero (y de ahí sale el folio); el WhatsApp se abre con un clic aparte.
@@ -191,7 +194,10 @@ export function OrderModal() {
                       <li key={line.key} className="py-4">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-lg leading-snug text-brand-cocoa">{item.name}</p>
+                            <p className="text-lg leading-snug text-brand-cocoa">
+                              {item.name}
+                              {soldOutLines.includes(line) && <SoldOutTag />}
+                            </p>
                             {split && (
                               <p className="mt-0.5 text-base font-semibold text-brand-berryText">
                                 {describeSplit(split)}
@@ -275,6 +281,11 @@ export function OrderModal() {
                         Faltan datos: revisa los campos marcados.
                       </p>
                     )}
+                    {hasSoldOut && (
+                      <p role="alert" className="mt-3 text-base font-semibold text-brand-berryText">
+                        Algo de tu pedido se agotó. Quita lo marcado como «Agotado» para continuar.
+                      </p>
+                    )}
                     {submitState.status === "rejected" && (
                       <p role="alert" className="mt-3 text-base font-semibold text-brand-berryText">
                         {submitState.message}
@@ -310,9 +321,9 @@ export function OrderModal() {
                     ) : (
                       <button
                         type="button"
-                        disabled={sending}
+                        disabled={sending || hasSoldOut}
                         onClick={info ? () => void submit() : showMissing}
-                        className={buttonClass("primary", "mt-4 w-full disabled:cursor-wait disabled:opacity-70")}
+                        className={buttonClass("primary", "mt-4 w-full disabled:cursor-not-allowed disabled:opacity-60")}
                       >
                         {sending ? (
                           "Registrando tu pedido…"

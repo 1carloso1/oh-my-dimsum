@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 import type { MenuCategory } from "@/types";
-import { menu } from "@/lib/data/menu";
 import { menuFallbackPhoto, menuNextLabel, menuSheets, menuTablistLabel } from "@/lib/data/menuSheets";
+import { useMenu } from "@/hooks/useMenu";
 import { useOrder } from "@/hooks/useOrder";
 import { cn } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/Icons";
@@ -11,18 +11,8 @@ import { CategoryBox } from "./CategoryBox";
 import { SheetCarousel } from "./SheetCarousel";
 import { pillActive } from "./tones";
 
-// Une cada hoja con sus categorías (una sola vez, al cargar el módulo).
-const sheets = menuSheets.map((sheet) => {
-  const categories = sheet.categoryIds
-    .map((id) => menu.find((c) => c.id === id))
-    .filter((c): c is MenuCategory => Boolean(c));
-  return {
-    ...sheet,
-    categories,
-    tone: categories[0]?.tone ?? ("outline" as const),
-    itemIds: new Set(categories.flatMap((c) => c.items.map((i) => i.id))),
-  };
-});
+// Fotos de cada hoja: siguen en lib/data/menuSheets.ts y se unen por id (una hoja nueva sin foto muestra la mascota).
+const photosBySheet = new Map(menuSheets.map((s) => [s.id, s.photos]));
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -33,6 +23,24 @@ const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: r
  */
 export function MenuTabs() {
   const { lines } = useOrder();
+  const { sheets: liveSheets, categories } = useMenu();
+  // Une cada hoja del menú con sus categorías y fotos.
+  const sheets = useMemo(
+    () =>
+      liveSheets.map((sheet) => {
+        const sheetCategories = sheet.categoryIds
+          .map((id) => categories.find((c) => c.id === id))
+          .filter((c): c is MenuCategory => Boolean(c));
+        return {
+          ...sheet,
+          photos: photosBySheet.get(sheet.id),
+          categories: sheetCategories,
+          tone: sheetCategories[0]?.tone ?? ("outline" as const),
+          itemIds: new Set(sheetCategories.flatMap((c) => c.items.map((i) => i.id))),
+        };
+      }),
+    [liveSheets, categories],
+  );
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   // Cuando el menú está por aparecer en pantalla, se descargan también las fotos de las otras hojas
@@ -46,7 +54,7 @@ export function MenuTabs() {
   // Cuántos productos del pedido hay en cada hoja (para la insignia de la pestaña).
   const counts = useMemo(
     () => sheets.map((s) => lines.reduce((sum, l) => (s.itemIds.has(l.item.id) ? sum + l.quantity : sum), 0)),
-    [lines],
+    [lines, sheets],
   );
 
   const goTo = useCallback(
@@ -61,7 +69,7 @@ export function MenuTabs() {
         root.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
       }
     },
-    [index],
+    [index, sheets.length],
   );
 
   useEffect(() => {
@@ -123,6 +131,14 @@ export function MenuTabs() {
     const dy = t.clientY - start.y;
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) goTo(index + (dx < 0 ? 1 : -1), { scrollToTop: true });
   };
+
+  if (sheets.length === 0) {
+    return (
+      <p className="rounded-2xl bg-white/70 px-5 py-6 text-center text-lg text-brand-cocoa ring-2 ring-brand-blush/60">
+        Estamos actualizando el menú. Vuelve en un ratito o escríbenos por WhatsApp y te ayudamos con tu pedido.
+      </p>
+    );
+  }
 
   return (
     <div ref={rootRef} className="scroll-mt-[66px]">

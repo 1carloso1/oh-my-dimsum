@@ -4,7 +4,10 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { MenuItem } from "@/types";
 import { LAST_ORDER_KEY, ORDER_KEY } from "@/lib/orderStorage";
+import { MenuProvider } from "./useMenu";
 import { OrderProvider, useOrder } from "./useOrder";
+import { buildLiveMenu } from "@/lib/menu/build";
+import { codeMenuRows } from "@/lib/menu/fallback";
 
 const plato: MenuItem = { id: "gd-6", name: "Plato de 6 piezas", price: 125, pieces: 6 };
 const mitad = { dumpling: 3, gyoza: 3 };
@@ -247,5 +250,45 @@ describe("useOrder", () => {
 
   it("lanza un error claro fuera de <OrderProvider>", () => {
     expect(() => renderHook(() => useOrder())).toThrow(/OrderProvider/);
+  });
+});
+
+describe("useOrder con el menú de la base", () => {
+  const withMenu = (change: (r: ReturnType<typeof codeMenuRows>) => void) => {
+    const rows = codeMenuRows();
+    change(rows);
+    const live = buildLiveMenu(rows, "2026-12-13");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MenuProvider menu={live}>
+        <OrderProvider>{children}</OrderProvider>
+      </MenuProvider>
+    );
+    return renderHook(() => useOrder(), { wrapper });
+  };
+  const saved = (lines: { id: string; quantity: number }[]) =>
+    window.localStorage.setItem(ORDER_KEY, JSON.stringify({ lines, details: { name: "", dayKey: "", pointId: "", payment: "", note: "" } }));
+
+  it("las líneas de productos agotados se marcan en soldOutLines", () => {
+    const { result } = withMenu((r) => {
+      r.items.find((i) => i.id === "rp-3")!.status = "agotado";
+    });
+    act(() => result.current.add(rollo));
+    expect(result.current.soldOutLines.map((l) => l.item.id)).toEqual(["rp-3"]);
+  });
+
+  it("un pedido guardado en el navegador se vuelve a leer con los precios de hoy y sin lo oculto", () => {
+    saved([{ id: "rp-3", quantity: 2 }, { id: "ex-arroz", quantity: 1 }]);
+    const { result } = withMenu((r) => {
+      r.items.find((i) => i.id === "rp-3")!.price = 95;
+      r.items.find((i) => i.id === "ex-arroz")!.status = "oculto";
+    });
+    expect(result.current.lines.map((l) => [l.item.id, l.item.price, l.quantity])).toEqual([["rp-3", 95, 2]]);
+    expect(result.current.totalPrice).toBe(190);
+  });
+
+  it("sin MenuProvider usa el menú del código (todo disponible)", () => {
+    const { result } = setup();
+    act(() => result.current.add(rollo));
+    expect(result.current.soldOutLines).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { DetailErrors, OrderMessageInfo } from "@/lib/orderDetails";
 import type { LocalSaleDay } from "@/lib/localSale";
+import type { MenuItem } from "@/types";
 import { buildCajaOrder, parseCajaRequest } from "./caja";
 import type { CreateOrderArgs } from "./build";
 import { buildWhatsappOrder, isWhatsappRequest, needsLocalSale } from "./whatsapp";
@@ -17,6 +18,10 @@ export type SaleResult =
   | { ok: false; error: string; fields?: DetailErrors };
 
 export interface CajaSaleDeps {
+  /** Productos que se pueden cobrar hoy, con los precios de la base de datos. Sin esto se usa el menú del código. */
+  items?: MenuItem[];
+  /** Ids de productos agotados ahora: la caja tampoco los vende. */
+  soldOutIds?: string[];
   /** Llama a create_order con la llave de servicio. Lanza si falla. */
   createOrder: (args: CreateOrderArgs) => Promise<{ id: string; number: number; total: number }>;
   /** Venta local activa hoy (para pedidos de WhatsApp de hoy o para recoger ahí). Lanza si no se pudo consultar. */
@@ -30,8 +35,10 @@ export async function createCajaSale(raw: unknown, deps: CajaSaleDeps): Promise<
 
   const parsed = parseCajaRequest(raw);
   if (!parsed.ok) return parsed;
-  const built = buildCajaOrder(parsed.value);
+  const built = buildCajaOrder(parsed.value, deps.items);
   if (!built.ok) return built;
+  const blocked = soldOutError(built.args.p_items, deps.soldOutIds);
+  if (blocked) return { ok: false, error: blocked };
   try {
     const created = await deps.createOrder(built.args);
     // El total y el cambio son los del servidor (calculados con el menú), no los que viera el navegador
@@ -54,8 +61,10 @@ async function createWhatsappSale(raw: unknown, deps: CajaSaleDeps): Promise<Sal
     }
   }
 
-  const built = buildWhatsappOrder(raw, now, localSale);
+  const built = buildWhatsappOrder(raw, now, localSale, deps.items);
   if (!built.ok) return built;
+  const blocked = soldOutError(built.args.p_items, deps.soldOutIds);
+  if (blocked) return { ok: false, error: blocked };
   try {
     const created = await deps.createOrder(built.args);
     return {
@@ -70,4 +79,11 @@ async function createWhatsappSale(raw: unknown, deps: CajaSaleDeps): Promise<Sal
     console.error("No se pudo registrar el pedido de WhatsApp:", error instanceof Error ? error.message : error);
     return { ok: false, error: "No se pudo registrar el pedido. Revisa la conexión e inténtalo de nuevo." };
   }
+}
+
+/** Mensaje si alguna línea es de un producto agotado (null si todo se puede vender). */
+export function soldOutError(lines: { id: string; name: string }[], soldOutIds: string[] = []): string | null {
+  const names = [...new Set(lines.filter((l) => soldOutIds.includes(l.id)).map((l) => l.name))];
+  if (names.length === 0) return null;
+  return `Agotado: ${names.join(", ")}. Quítalo de la venta para continuar.`;
 }

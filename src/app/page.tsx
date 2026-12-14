@@ -1,6 +1,8 @@
 import { DeliveryTimesProvider } from "@/hooks/useDeliveryTimes";
 import { loadDeliveryTimes } from "@/lib/deliveryTimesServer";
+import { MenuProvider } from "@/hooks/useMenu";
 import { OrderProvider } from "@/hooks/useOrder";
+import { loadMenu } from "@/lib/menu/server";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/sections/HeroSection";
@@ -16,13 +18,14 @@ import { OrderModal } from "@/components/ui/OrderModal";
 import { PlateBuilderModal } from "@/components/ui/PlateBuilderModal";
 import { WhatsAppFloat } from "@/components/ui/WhatsAppFloat";
 
-// La página se arma de nuevo cada minuto para reflejar los horarios del panel (y al guardarlos, al instante).
+// La página se arma de nuevo cada minuto para reflejar los horarios y el menú de la base de datos (y al guardarlos, al instante).
 export const revalidate = 60;
 
 export default async function Home() {
-  const times = await loadDeliveryTimes();
+  const [times, menu] = await Promise.all([loadDeliveryTimes(), loadMenu()]);
   return (
     <DeliveryTimesProvider times={times}>
+    <MenuProvider menu={menu}>
     <OrderProvider>
       <Navbar />
       <main>
@@ -42,6 +45,7 @@ export default async function Home() {
       <PlateBuilderModal />
       <WhatsAppFloat />
     </OrderProvider>
+    </MenuProvider>
     </DeliveryTimesProvider>
   );
 }

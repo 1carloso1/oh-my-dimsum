@@ -48,7 +48,7 @@ El SQL vive en `supabase/migrations/`. Para crear las tablas: Supabase → **SQL
 insert into public.staff (email) values ('tu-correo@ejemplo.com');
 ```
 
-Qué crea: `orders` y `order_items` (pedidos y sus productos, con el precio y reparto del momento), `order_counters` (folio que se reinicia cada día), `item_availability` ("agotado hoy"), `staff` (correos con acceso) y la función `create_order`.
+Qué crea: `orders` y `order_items` (pedidos y sus productos, con el precio y reparto del momento), `order_counters` (folio que se reinicia cada día), `item_availability` ("agotado hoy", reemplazada por el estado del menú: ver `docs/menu.md`), `staff` (correos con acceso) y la función `create_order`.
 
 Reglas de acceso (probadas en `src/lib/db/pedidos.migration.test.ts`, con un Postgres en memoria que no toca tu Supabase):
 - Sin sesión no se lee ni se escribe ningún pedido.
@@ -59,7 +59,7 @@ Reglas de acceso (probadas en `src/lib/db/pedidos.migration.test.ts`, con un Pos
 ### Cómo se guarda un pedido de la web
 
 1. El cliente da "Confirmar pedido": el navegador manda a `POST /api/pedidos` **solo** qué productos, cuántos, el reparto y los datos de entrega (nunca precios).
-2. El servidor (`src/lib/orders/`) vuelve a calcular todo con `src/lib/data/menu.ts`: precios, que el reparto sume las piezas, que el día sea una fecha de entrega vigente (en la zona horaria `zonaHoraria` de `schedule.ts`) y que nada esté "agotado hoy". Luego llama a `create_order` con la llave de servicio y responde con el folio.
+2. El servidor (`src/lib/orders/`) vuelve a calcular todo con el menú de la base de datos (`docs/menu.md`; respaldo: `src/lib/data/menu.ts`): precios, que el reparto sume las piezas, que el día sea una fecha de entrega vigente (en la zona horaria `zonaHoraria` de `schedule.ts`) y que nada esté "agotado hoy". Luego llama a `create_order` con la llave de servicio y responde con el folio.
 3. La página muestra "¡Pedido #N registrado!" y un botón para abrir WhatsApp con el mensaje que ya incluye el folio.
 4. Si no se pudo guardar (Supabase pausado, sin internet, límite de peticiones), el cliente puede mandar el pedido directo por WhatsApp, sin folio, como antes. Si la respuesta se perdió (puede que sí se haya guardado) no se ofrece reintentar, para no duplicar el pedido.
 

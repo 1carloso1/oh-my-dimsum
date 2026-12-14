@@ -5,6 +5,9 @@ import { findActiveLocalSale, type LocalSaleReader } from "@/lib/orders/localSal
 import { createRateLimiter } from "@/lib/orders/rateLimit";
 import { orderLimits } from "@/lib/orders/limits";
 import { site } from "@/lib/data/site";
+import { liveItems } from "@/lib/menu/build";
+import { MenuUnavailableError } from "@/lib/menu/load";
+import { loadMenuStrict } from "@/lib/menu/server";
 import { notifyNewOrder } from "@/lib/push/server";
 
 export const dynamic = "force-dynamic";
@@ -36,13 +39,21 @@ export async function POST(request: Request) {
     );
   }
 
+  // Precios y disponibilidad salen del menú de la base de datos (nunca del navegador). Si no se puede leer, no se
+  // adivina: el cliente puede mandar su pedido directo por WhatsApp.
+  let menu;
+  try {
+    menu = await loadMenuStrict();
+  } catch (error) {
+    if (!(error instanceof MenuUnavailableError)) throw error;
+    console.error("No se pudo leer el menú al recibir un pedido:", error.message);
+    return respond({ ok: false, code: "db_error", message: "No pudimos cargar el menú en este momento." }, 502);
+  }
+
   const result = await createWebOrder(await request.text(), {
     now: () => new Date(),
-    findUnavailable: async (ids) => {
-      const { data, error } = await admin.from("item_availability").select("item_id").eq("available", false).in("item_id", ids);
-      if (error) throw new Error(error.message);
-      return (data ?? []).map((r) => r.item_id as string);
-    },
+    items: liveItems(menu),
+    findUnavailable: async (ids) => ids.filter((id) => menu.soldOutIds.includes(id)),
     findLocalSale: () => findActiveLocalSale(admin as unknown as LocalSaleReader),
     // El aviso al personal se manda después de responder al cliente (sin hacerlo esperar)
     onCreated: (order) => after(() => notifyNewOrder(order)),

@@ -1,3 +1,4 @@
+import type { MenuItem } from "@/types";
 import { orderLimits } from "./limits";
 import { buildServerOrder, type CreateOrderArgs } from "./build";
 import { parseOrderRequest } from "./payload";
@@ -8,9 +9,11 @@ import type { DetailErrors } from "@/lib/orderDetails";
 
 /** Dependencias externas, inyectadas para poder probar todo sin base de datos real. */
 export interface CreateWebOrderDeps {
+  /** Productos que se pueden pedir hoy, con los precios de la base de datos. Sin esto se usa el menú del código. */
+  items?: MenuItem[];
   /** Llama a la función SQL create_order. Lanza si falla. */
   createOrder: (args: CreateOrderArgs) => Promise<{ number: number; date: string; total: number }>;
-  /** Ids de producto marcados "agotado hoy" entre los pedidos. Lanza si no se pudo consultar. */
+  /** Ids de producto agotados ahora (según el menú de la base de datos). Lanza si no se pudo consultar. */
   findUnavailable: (itemIds: string[]) => Promise<string[]>;
   /** Venta local activa hoy (la que se empieza desde el panel), o null. Lanza si no se pudo consultar. */
   findLocalSale?: () => Promise<LocalSaleDay | null>;
@@ -58,7 +61,7 @@ export async function createWebOrder(rawBody: string, deps: CreateWebOrderDeps):
     }
   }
 
-  const built = buildServerOrder(parsed.value, now, undefined, localSale);
+  const built = buildServerOrder(parsed.value, now, deps.items, localSale);
   if (!built.ok) return { status: 400, body: { ok: false, code: "invalid", message: built.error, fields: built.fields } };
 
   try {
@@ -70,7 +73,7 @@ export async function createWebOrder(rawBody: string, deps: CreateWebOrderDeps):
         body: {
           ok: false,
           code: "unavailable",
-          message: `Por hoy se agotó: ${[...new Set(names)].join(", ")}. Quítalo de tu pedido para continuar.`,
+          message: `Por ahora se agotó: ${[...new Set(names)].join(", ")}. Quítalo de tu pedido para continuar.`,
           unavailable: [...new Set(unavailable)],
         },
       };
