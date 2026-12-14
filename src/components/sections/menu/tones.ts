@@ -4,7 +4,7 @@ import type { MenuTone } from "@/types";
 export const tones: Record<MenuTone, { box: string; tab: string }> = {
   blush: { box: "bg-brand-blush/45 border-brand-rose", tab: "bg-brand-rose text-white" },
   coral: { box: "bg-brand-coral/20 border-brand-coral", tab: "bg-brand-coral text-brand-cocoa" },
-  cream: { box: "bg-brand-bg border-brand-blush", tab: "bg-brand-blush text-brand-cocoa" },
+  cream: { box: "bg-brand-cream/70 border-brand-blush", tab: "bg-brand-blush text-brand-cocoa" },
   outline: { box: "bg-white border-brand-rose", tab: "bg-white text-brand-berryText border-[3px] border-brand-rose" },
   ice: { box: "bg-brand-ice border-brand-iceBorder", tab: "bg-brand-iceTab text-brand-cocoa" },
 };

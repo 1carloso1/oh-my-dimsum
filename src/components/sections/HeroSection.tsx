@@ -2,6 +2,7 @@ import { getImageProps } from "next/image";
 import { hero, site } from "@/lib/data/site";
 import { entregas, entregasLabel } from "@/lib/data/schedule";
 import { noTimes, resumenConHoras, type DeliveryTimes } from "@/lib/deliveryTimes";
+import { HERO_CTA_ID } from "@/lib/heroCta";
 import { buildWhatsAppLink } from "@/lib/services/whatsappLink";
 import { ButtonLink } from "@/components/ui/Button";
 import { ClockIcon, MapPinIcon, WhatsAppIcon } from "@/components/ui/Icons";
@@ -72,7 +73,7 @@ export function HeroSection({ times = noTimes }: { times?: DeliveryTimes }) {
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed sm:mt-6 sm:text-xl text-brand-cocoaMuted xl:mx-0">{hero.intro}</p>
             <div className="mt-6 flex flex-col items-center gap-3 sm:mt-8 sm:gap-4 sm:flex-row sm:justify-center xl:justify-start">
-              <ButtonLink href={buildWhatsAppLink()} icon={<WhatsAppIcon className="h-5 w-5" />}>
+              <ButtonLink id={HERO_CTA_ID} href={buildWhatsAppLink()} icon={<WhatsAppIcon className="h-5 w-5" />}>
                 {hero.ctaLabel}
               </ButtonLink>
               <a

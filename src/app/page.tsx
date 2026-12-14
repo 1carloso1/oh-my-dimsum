@@ -27,9 +27,9 @@ export default async function Home() {
       <Navbar />
       <main>
         <HeroSection times={times} />
-        <ProductosSection />
+        <MenuSection times={times} />
         <MascotaBorde id="menu" />
-        <MenuSection />
+        <ProductosSection />
         <ProcesoSection />
         <TestimoniosSection />
         <FAQSection times={times} />

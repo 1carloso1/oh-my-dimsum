@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { FAQ } from "@/types";
 import { cn } from "@/lib/utils";
 import { ChevronIcon } from "./Icons";
@@ -9,6 +9,27 @@ export function Accordion({ items }: { items: FAQ[] }) {
   const [open, setOpen] = useState<number | null>(0);
   const baseId = useId();
 
+  // Un enlace a #faq-<id> (por ejemplo el "Ver más" del aviso de alérgenos en el menú) abre esa pregunta.
+  // También funciona si la pregunta estaba cerrada y se vuelve a tocar el mismo enlace.
+  useEffect(() => {
+    const openByHash = (hash: string) => {
+      const i = items.findIndex((f) => f.id && `#faq-${f.id}` === hash);
+      if (i >= 0) setOpen(i);
+    };
+    openByHash(window.location.hash);
+    const onHashChange = () => openByHash(window.location.hash);
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.('a[href^="#faq-"]');
+      if (link) openByHash(link.getAttribute("href") ?? "");
+    };
+    window.addEventListener("hashchange", onHashChange);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("click", onClick);
+    };
+  }, [items]);
+
   return (
     <div className="divide-y-2 divide-dashed divide-brand-blush">
       {items.map((faq, i) => {
@@ -16,7 +37,7 @@ export function Accordion({ items }: { items: FAQ[] }) {
         const panelId = `${baseId}-panel-${i}`;
         const buttonId = `${baseId}-button-${i}`;
         return (
-          <div key={faq.question}>
+          <div key={faq.question} id={faq.id ? `faq-${faq.id}` : undefined} className="scroll-mt-24">
             <h3>
               <button
                 id={buttonId}

@@ -43,4 +43,37 @@ describe("menú", () => {
     );
     for (const i of conPiezas) expect(Number.isInteger(i.pieces) && i.pieces! > 0, `piezas inválidas: ${i.id}`).toBe(true);
   });
+
+  it("las descripciones, si existen, no están vacías", () => {
+    for (const cat of menu) {
+      if (cat.description !== undefined) expect(cat.description.trim(), `descripción vacía: ${cat.id}`).not.toBe("");
+      for (const item of cat.items) {
+        if (item.description !== undefined) expect(item.description.trim(), `descripción vacía: ${item.id}`).not.toBe("");
+      }
+    }
+  });
+
+  it("los platos y paquetes dicen que incluyen la salsa y la ensalada", () => {
+    for (const id of ["gyozas-dumplings", "paquetes-rollitos", "paquetes-arroz"]) {
+      const d = menu.find((c) => c.id === id)?.description ?? "";
+      expect(d, id).toMatch(/salsa de soya picante/);
+      expect(d, id).toMatch(/ensalada de verduras/);
+      expect(d, id).toMatch(/puerco/);
+    }
+  });
+
+  it("los rollitos primavera dicen de qué van rellenos, también en los paquetes", () => {
+    for (const id of ["rollos", "paquetes-rollitos"]) {
+      const d = menu.find((c) => c.id === id)?.description ?? "";
+      expect(d, id).toMatch(/rollitos primavera rellenos de ensalada de verduras/i);
+    }
+    expect(menu.find((c) => c.id === "rollos")!.description).toMatch(/apio, cebolla morada, repollo y poro/);
+  });
+
+  it("los extras explican qué son", () => {
+    const extras = Object.fromEntries(menu.find((c) => c.id === "extras")!.items.map((i) => [i.id, i.description ?? ""]));
+    expect(extras["ex-salsa"]).toMatch(/macha.*limón.*serrano/);
+    expect(extras["ex-verduras"]).toMatch(/apio.*cebolla morada.*repollo.*poro/);
+    expect(extras["ex-arroz"]).toMatch(/al vapor/);
+  });
 });

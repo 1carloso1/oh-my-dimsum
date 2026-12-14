@@ -127,7 +127,7 @@ export function MenuTabs() {
   return (
     <div ref={rootRef} className="scroll-mt-[66px]">
       {/* Pestañas (se quedan fijas bajo la barra superior mientras se baja por la hoja) */}
-      <div className="sticky top-[66px] z-30 -mx-5 bg-brand-cream/90 py-3 backdrop-blur-md sm:-mx-8">
+      <div className="sticky top-[66px] z-30 -mx-5 bg-brand-bg/90 py-3 backdrop-blur-md sm:-mx-8">
         <div
           ref={barRef}
           role="tablist"

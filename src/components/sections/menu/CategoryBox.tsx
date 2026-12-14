@@ -16,10 +16,18 @@ export function CategoryBox({ category }: { category: MenuCategory }) {
       >
         {category.title}
       </h3>
+      {category.description && (
+        <p className="mb-1 text-base leading-snug text-brand-cocoaMuted">{category.description}</p>
+      )}
       <ul className="divide-y-2 divide-dotted divide-brand-cocoa/15">
         {category.items.map((item) => (
           <li key={item.id} className="flex items-center gap-3 py-3.5">
-            <span className="flex-1 text-lg leading-snug text-brand-cocoa">{item.name}</span>
+            <span className="flex-1">
+              <span className="block text-lg leading-snug text-brand-cocoa">{item.name}</span>
+              {item.description && (
+                <span className="mt-0.5 block text-sm leading-snug text-brand-cocoaMuted">{item.description}</span>
+              )}
+            </span>
             <span className="font-display text-xl font-bold text-brand-cocoa">{formatMXN(item.price)}</span>
             <QuantityStepper item={item} />
           </li>

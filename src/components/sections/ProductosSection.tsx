@@ -5,7 +5,7 @@ import { PhotoCarousel } from "@/components/ui/PhotoCarousel";
 
 export function ProductosSection() {
   return (
-    <section id="productos" className="bg-brand-bg py-12 sm:py-24">
+    <section id="productos" className="bg-brand-cream py-12 sm:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading title="Lo que preparamos" />

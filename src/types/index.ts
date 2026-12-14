@@ -94,6 +94,8 @@ export interface MenuItem {
    * congelados) el producto se agrega directo.
    */
   pieces?: number;
+  /** Una línea bajo el nombre (opcional): qué es o qué lleva. */
+  description?: string;
 }
 
 /** Tipo de pieza entre las que el cliente reparte un producto (ej. dumpling o gyoza). */
@@ -116,6 +118,8 @@ export interface MenuCategory {
   id: string;
   title: string;
   tone: MenuTone;
+  /** Texto bajo el título del recuadro (opcional): qué lleva o qué incluye todo lo de la categoría. */
+  description?: string;
   items: MenuItem[];
 }
 
@@ -185,6 +189,8 @@ export interface Testimonio {
 }
 
 export interface FAQ {
+  /** Opcional: permite enlazar la pregunta (#faq-<id>); al abrir ese enlace la pregunta se despliega sola. */
+  id?: string;
   question: string;
   answer: string;
 }

@@ -2,7 +2,7 @@
  * Lizzy asomándose por el borde de una sección, "agarrada" de la orilla de la sección de abajo.
  *
  * Cada entrada se coloca en `src/app/page.tsx` con <MascotaBorde id="..." />, justo ANTES de la sección que
- * lleva ese nombre (el id es la sección de abajo, la que Lizzy sostiene con las patitas).
+ * que va debajo de ella (Lizzy se sostiene con las patitas de la orilla de esa sección). El id es solo el nombre de la mascota.
  *
  * - `src`: imagen en public/brand, ya recortada para que las patitas toquen el borde inferior (sin espacio vacío).
  * - `width`/`height`: medidas reales de la imagen (si no coinciden, `npm test` avisa).
@@ -24,7 +24,7 @@ export interface MascotaBordeData {
 }
 
 export const mascotasBorde = {
-  /** Entre "Lo que preparamos" y el menú. */
+  /** Entre el menú y "Lo que preparamos". */
   menu: {
     src: "/brand/mascota_borde_1.webp",
     width: 640,

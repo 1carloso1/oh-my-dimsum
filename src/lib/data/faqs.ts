@@ -12,7 +12,19 @@ export function buildFaqs(times: DeliveryTimes = noTimes): FAQ[] {
   },
   {
     question: "¿De qué están rellenos?",
-    answer: "Contamos con 2 tipos de relleno: \n1. Rica carne de trozo de cerdo con verduras, sazonada con la salsa especial de la casa.\n 2. Ricas verduras sazonadas con la salsa especial de la casa.",
+    answer:
+      "Nuestros dumplings y gyozas van rellenos de carne de puerco con verduras: calabaza, zanahoria, apio y cebollín, sazonados con la salsa especial de la casa.\nLos rollitos primavera van rellenos de la ensalada de verduras: calabaza, zanahoria, apio, cebolla morada, repollo y poro.",
+  },
+  {
+    question: "¿Cuál es la diferencia entre gyoza y dumpling?",
+    answer:
+      "Los dos llevan la misma masa; cambian el doblez y la forma de cocinarlos. La gyoza se dora un poco de la base para que quede crujiente y después se termina al vapor. El dumpling va solo al vapor. En los dos, la carne ya viene precocida.",
+  },
+  {
+    id: "alergenos",
+    question: "¿Contienen alérgenos?",
+    answer:
+      "Nuestros platillos contienen gluten (la masa lleva harina de trigo), soya (salsa de soya), ajonjolí y cacahuate (la salsa macha lleva cacahuate). La masa no lleva huevo.\nSi tienes alguna alergia, escríbenos por WhatsApp antes de pedir y revisamos juntos los ingredientes.",
   },
   {
     question: "¿Qué tienen de diferente?",
