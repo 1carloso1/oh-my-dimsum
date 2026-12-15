@@ -113,3 +113,18 @@ Ids de hojas: `platos`, `paquetes`, `congelados`, `extras`.
 - La prueba `src/lib/db/menu.migration.test.ts` compara lo que carga el SQL con `menu.ts`/`menuSheets.ts`: si algún día
   editas el respaldo, actualiza también el seed del SQL (o ajusta esa prueba).
 - La tabla antigua `item_availability` (“agotado hoy” por id) ya no se consulta: su lugar lo tomó `menu_items.status`.
+
+## Color de cada categoría
+
+Cada categoría tiene su propio color de recuadro (Rosa, Coral, Crema, Blanco con borde, Azul cielo). En Administración → Menú →
+«Editar categoría» se elige viendo las muestras; al agregar una categoría nueva también. En el panel la tarjeta de la categoría
+lleva una franja de ese color para reconocerla de un vistazo.
+
+## Pantallas del personal (nombres y marco común)
+
+- Los nombres de las pantallas viven en un solo lugar: `src/lib/staffAreas.ts` (hoy: Administración, Caja, Cocina). Cambiar el
+  nombre ahí lo cambia en el Inicio, en la barra de arriba y en el título.
+- Administración, Caja y Cocina comparten la barra de arriba (`src/components/staff/StaffTopBar.tsx`: nombre, correo, Inicio y
+  Cerrar sesión) y las pestañas (`SectionTabs.tsx`). Cada una tiene su `layout.tsx` (revisa la sesión) y su `loading.tsx`
+  (esqueleto instantáneo mientras llega la pantalla).
+- La pestaña que se toca se marca al instante; la consulta de la sesión (`getStaffUser`) se hace una sola vez por solicitud.

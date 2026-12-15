@@ -29,7 +29,7 @@ import { LocalSaleControl } from "./LocalSaleControl";
 import { OrderCard } from "./OrderCard";
 
 export const metadata: Metadata = {
-  title: `Panel | ${site.name}`,
+  title: `Administración | ${site.name}`,
   robots: { index: false, follow: false },
 };
 

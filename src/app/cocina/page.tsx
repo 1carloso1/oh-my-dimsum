@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { buttonClass } from "@/components/ui/Button";
+import { SectionTabs } from "@/components/staff/SectionTabs";
 import { isAllowedStaff } from "@/lib/auth/staff";
 import { dateKey } from "@/lib/caja/sales";
 import { kitchenGroupTitle, kitchenStatuses, kitchenViews, ordersInView, parseKitchenView } from "@/lib/cocina/queue";
@@ -17,7 +17,6 @@ import {
   parseOrigin,
 } from "@/lib/panel/orders";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
-import { signOut } from "../login/actions";
 import { KitchenCard } from "./KitchenCard";
 import { KitchenTools } from "./KitchenTools";
 import { LiveRefresh } from "./LiveRefresh";
@@ -73,52 +72,20 @@ export default async function CocinaPage({
   const countOrigin = (o: (typeof originTabs)[number]["id"]) => filterByOrigin(ordersInView(active, view), o).length;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-6xl bg-brand-bg px-5 py-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-4xl font-bold text-brand-cocoa">Cocina</h1>
-          <p className="mt-1 text-base text-brand-cocoaMuted">{user.email}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/inicio" className={buttonClass("outline")}>
-            Inicio
-          </Link>
-          <form action={signOut}>
-            <button type="submit" className={buttonClass("outline")}>
-              Salir
-            </button>
-          </form>
-        </div>
-      </header>
-
+    <>
       {/* Vista: lo que falta preparar o lo que ya está listo para entregar */}
-      <nav aria-label="Vista de la cocina" className="mt-6 flex flex-wrap gap-3">
-        {kitchenViews.map((v) => {
-          const n = countIn(v.id);
-          return (
-            <Link
-              key={v.id}
-              href={href(v.id, origin)}
-              aria-current={view === v.id ? "page" : undefined}
-              className={`rounded-full px-6 py-3 font-display text-xl font-bold transition-colors ${
-                view === v.id
-                  ? "bg-brand-berry text-white"
-                  : "bg-brand-cream text-brand-cocoa hover:bg-brand-blush/50"
-              }`}
-            >
-              {v.label}
-              <span
-                className={`ml-2 rounded-full px-2.5 py-0.5 text-base ${view === v.id ? "bg-white text-brand-berryText" : "bg-brand-berry text-white"}`}
-              >
-                {n}
-              </span>
-            </Link>
-          );
-        })}
-      </nav>
+      <SectionTabs
+        label="Vista de la cocina"
+        maxWidth="max-w-6xl"
+        activeId={view}
+        tabs={kitchenViews.map((v) => ({ id: v.id, label: v.label, href: href(v.id, origin), count: countIn(v.id) }))}
+      />
+
+    <main className="mx-auto max-w-6xl px-5 py-5">
+      <h1 className="sr-only">Cocina</h1>
 
       {/* Origen y herramientas */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Origen de los pedidos" className="flex flex-wrap gap-2">
           {originTabs.map((o) => (
             <Link
@@ -199,5 +166,6 @@ export default async function CocinaPage({
         ))}
       </div>
     </main>
+    </>
   );
 }

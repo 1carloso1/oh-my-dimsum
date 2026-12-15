@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { SectionTabs } from "@/components/staff/SectionTabs";
 import { PlateBuilderModal } from "@/components/ui/PlateBuilderModal";
 import { OrderProvider, useOrder, type StorageKeys } from "@/hooks/useOrder";
 import { formatMXN } from "@/lib/utils";
@@ -16,16 +17,16 @@ const cajaKeys: StorageKeys = { order: "ohmydimsum:caja:venta:v1", last: "ohmydi
 
 type View = "vender" | "ventas";
 
-export function CajaApp({ sales }: { sales: OrderRow[] }) {
+export function CajaApp({ sales, notice }: { sales: OrderRow[]; notice?: ReactNode }) {
   return (
     <OrderProvider storageKeys={cajaKeys}>
-      <CajaScreen sales={sales} />
+      <CajaScreen sales={sales} notice={notice} />
       <PlateBuilderModal />
     </OrderProvider>
   );
 }
 
-function CajaScreen({ sales }: { sales: OrderRow[] }) {
+function CajaScreen({ sales, notice }: { sales: OrderRow[]; notice?: ReactNode }) {
   const router = useRouter();
   const { totalItems, totalPrice } = useOrder();
   const [view, setView] = useState<View>("vender");
@@ -34,33 +35,28 @@ function CajaScreen({ sales }: { sales: OrderRow[] }) {
   const closeCheckout = useCallback(() => setCheckout(false), []);
   const closeToast = useCallback(() => setDone(null), []);
 
-  const tabs: { id: View; label: string }[] = [
+  const tabs = [
     { id: "vender", label: "Vender" },
-    { id: "ventas", label: `Ventas de hoy (${sales.filter((s) => s.status !== "cancelada").length})` },
+    { id: "ventas", label: "Ventas de hoy", count: sales.filter((s) => s.status !== "cancelada").length },
   ];
 
   return (
     <>
-      <nav aria-label="Caja" className="mt-5 flex gap-2">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {
-              setView(t.id);
-              if (t.id === "ventas") router.refresh();
-            }}
-            aria-pressed={view === t.id}
-            className={`rounded-full px-4 py-2 font-display text-base font-semibold transition-colors ${
-              view === t.id ? "bg-brand-berry text-white" : "bg-brand-cream text-brand-cocoa hover:bg-brand-blush/50"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      <SectionTabs
+        label="Caja"
+        tabs={tabs}
+        activeId={view}
+        onSelect={(id) => {
+          setView(id as View);
+          if (id === "ventas") router.refresh();
+        }}
+      />
 
-      <div className="mt-5 pb-28">{view === "vender" ? <CajaMenu /> : <SalesList sales={sales} />}</div>
+      <main className="mx-auto max-w-2xl px-5 py-5">
+        <h1 className="sr-only">Caja</h1>
+        {notice}
+      <div className="pb-28">{view === "vender" ? <CajaMenu /> : <SalesList sales={sales} />}</div>
+      </main>
 
       {view === "vender" && totalItems > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-dashed border-brand-blush bg-brand-bg/95 px-5 pb-4 pt-3 backdrop-blur">

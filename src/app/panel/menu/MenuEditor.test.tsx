@@ -154,6 +154,19 @@ describe("MenuEditor", () => {
     expect(within(rowOf("Porción extra de salsa")).getByText(/No se ve porque su categoría u hoja está así/)).toBeTruthy();
   });
 
+  it("el color de una categoría se elige viendo las muestras y se guarda con el resto", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    const extras = screen.getByRole("region", { name: "Extras" });
+    fireEvent.click(within(extras).getByRole("button", { name: /Editar categoría/ }));
+    const group = screen.getByRole("radiogroup", { name: "Color del recuadro" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(5);
+    expect(within(group).getByRole("radio", { name: "Blanco con borde" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(group).getByRole("radio", { name: "Azul cielo" }));
+    expect(within(group).getByRole("radio", { name: "Azul cielo" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar categoría" }));
+    await waitFor(() => expect(actions.saveMenuCategory).toHaveBeenCalledWith("extras", expect.objectContaining({ tone: "ice" })));
+  });
+
   it("agrega una categoría y una pestaña", async () => {
     render(<MenuEditor rows={rows()} today={TODAY} />);
     fireEvent.click(screen.getAllByRole("button", { name: "+ Agregar categoría" })[0]);

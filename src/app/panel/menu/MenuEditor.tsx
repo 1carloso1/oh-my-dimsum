@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { modeLabels, modeOf, toneLabels, type AdminResult, type MenuKind, type StatusMode } from "@/lib/menu/admin";
 import { menuTones, type CategoryRow, type ItemRow, type MenuRows, type SheetRow } from "@/lib/menu/types";
+import { tones } from "@/components/sections/menu/tones";
 import { cn, formatMXN } from "@/lib/utils";
 import {
   addMenuCategory,
@@ -107,12 +108,42 @@ function MoveButtons({ kind, id, name }: { kind: MenuKind; id: string; name: str
   );
 }
 
+// ───────── Color de la categoría ─────────
+
+/** Elige el color del recuadro de una categoría viendo cómo queda (cada categoría tiene el suyo). */
+function TonePicker({ value, onChange, labelledBy }: { value: string; onChange: (tone: string) => void; labelledBy: string }) {
+  return (
+    <div role="radiogroup" aria-labelledby={labelledBy} className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {menuTones.map((tone) => {
+        const selected = value === tone;
+        return (
+          <button
+            key={tone}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(tone)}
+            className={cn(
+              "flex min-h-11 items-center gap-2 rounded-2xl border-2 bg-white p-2 text-left font-display text-base font-bold text-brand-cocoa transition-colors",
+              selected ? "border-brand-berry ring-2 ring-brand-berry" : "border-brand-blush hover:border-brand-rose",
+              focus,
+            )}
+          >
+            <span aria-hidden className={cn("h-8 w-8 shrink-0 rounded-lg border-[3px]", tones[tone].box)} />
+            <span className="leading-tight">{toneLabels[tone]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ───────── Formularios ─────────
 
 interface Field {
   name: string;
   label: string;
-  type: "text" | "textarea" | "money" | "number" | "select";
+  type: "text" | "textarea" | "money" | "number" | "select" | "tone";
   value: string;
   options?: { value: string; label: string }[];
   hint?: string;
@@ -148,10 +179,12 @@ function EditForm({
         const set = (v: string) => setValues((s) => ({ ...s, [f.name]: v }));
         return (
           <div key={f.name}>
-            <label htmlFor={id} className="block font-display text-base font-bold text-brand-cocoa">
+            <label id={`${id}-label`} htmlFor={f.type === "tone" ? undefined : id} className="block font-display text-base font-bold text-brand-cocoa">
               {f.label}
             </label>
-            {f.type === "textarea" ? (
+            {f.type === "tone" ? (
+              <TonePicker value={values[f.name]} onChange={set} labelledBy={`${id}-label`} />
+            ) : f.type === "textarea" ? (
               <textarea id={id} rows={3} value={values[f.name]} onChange={(e) => set(e.target.value)} className={input} />
             ) : f.type === "select" ? (
               <select id={id} value={values[f.name]} onChange={(e) => set(e.target.value)} className={input}>
@@ -188,8 +221,6 @@ function EditForm({
   );
 }
 
-const toneOptions = menuTones.map((t) => ({ value: t, label: toneLabels[t] }));
-
 const itemFields = (item: Partial<ItemRow>, withPieces: boolean): Field[] => [
   { name: "name", label: "Nombre", type: "text", value: item.name ?? "" },
   { name: "price", label: "Precio", type: "money", value: item.price !== undefined ? String(item.price) : "", hint: "En pesos enteros." },
@@ -202,7 +233,7 @@ const itemFields = (item: Partial<ItemRow>, withPieces: boolean): Field[] => [
 const categoryFields = (c: Partial<CategoryRow>): Field[] => [
   { name: "title", label: "Título", type: "text", value: c.title ?? "" },
   { name: "description", label: "Descripción (opcional)", type: "textarea", value: c.description ?? "" },
-  { name: "tone", label: "Color del recuadro", type: "select", value: c.tone ?? "outline", options: toneOptions },
+  { name: "tone", label: "Color del recuadro", type: "tone", value: c.tone ?? "outline" },
 ];
 
 /** Enlace "Editar" que abre o cierra el formulario de su fila. */
@@ -298,7 +329,7 @@ function CategoryCard({ category, items, today, sheetMode }: { category: Categor
   // Los productos nuevos piden "piezas" solo en categorías de platos y paquetes (donde los demás ya las tienen).
   const canHavePieces = items.some((i) => i.pieces !== null && i.pieces > 1);
   return (
-    <section aria-label={category.title} className={cn("mt-4 rounded-2xl border-2 border-brand-blush/70 bg-white/80 p-4", mode === "oculto" && "opacity-75")}>
+    <section aria-label={category.title} className={cn("mt-4 rounded-2xl border-2 border-l-[10px] p-4", tones[category.tone].box, mode === "oculto" && "opacity-75")}>
       <div className="min-w-0">
         <h3 className="font-display text-xl font-bold text-brand-cocoa">{category.title}</h3>
         {category.description && <p className="text-sm text-brand-cocoaMuted">{category.description}</p>}

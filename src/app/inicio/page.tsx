@@ -9,6 +9,8 @@ import { site } from "@/lib/data/site";
 import { countActive } from "@/lib/inicio/counts";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
+import { LogoutIcon } from "@/components/staff/StaffIcons";
+import { staffAreas } from "@/lib/staffAreas";
 
 export const metadata: Metadata = {
   title: `Inicio | ${site.name}`,
@@ -44,13 +46,13 @@ export default async function InicioPage() {
 
       <nav aria-label="Pantallas del personal" className="mt-8 space-y-4">
         <Link href="/caja" className={tile}>
-          <span className="block font-display text-3xl font-bold text-brand-cocoa">Caja</span>
-          <span className="mt-1 block text-lg text-brand-cocoaMuted">Vender, cobrar y ver las ventas de hoy</span>
+          <span className="block font-display text-3xl font-bold text-brand-cocoa">{staffAreas.caja.name}</span>
+          <span className="mt-1 block text-lg text-brand-cocoaMuted">{staffAreas.caja.description}</span>
         </Link>
 
         <Link href="/cocina" className={tile}>
-          <span className="block font-display text-3xl font-bold text-brand-cocoa">Cocina</span>
-          <span className="mt-1 block text-lg text-brand-cocoaMuted">Pedidos en vivo para preparar y entregar</span>
+          <span className="block font-display text-3xl font-bold text-brand-cocoa">{staffAreas.cocina.name}</span>
+          <span className="mt-1 block text-lg text-brand-cocoaMuted">{staffAreas.cocina.description}</span>
           {counts && (
             <span className="mt-3 flex flex-wrap gap-2 text-base font-semibold">
               <span className="rounded-full bg-brand-berry px-3 py-1 text-white">
@@ -64,10 +66,8 @@ export default async function InicioPage() {
         </Link>
 
         <Link href="/panel" className={tile}>
-          <span className="block font-display text-3xl font-bold text-brand-cocoa">Pedidos</span>
-          <span className="mt-1 block text-lg text-brand-cocoaMuted">
-            Historial, correcciones, transferencias y cierre del día
-          </span>
+          <span className="block font-display text-3xl font-bold text-brand-cocoa">{staffAreas.panel.name}</span>
+          <span className="mt-1 block text-lg text-brand-cocoaMuted">{staffAreas.panel.description}</span>
           {counts && counts.toPrepare + counts.ready > 0 && (
             <span className="mt-3 inline-block rounded-full bg-white px-3 py-1 text-base font-semibold text-brand-cocoa ring-2 ring-brand-cocoa/15">
               {noun(counts.toPrepare + counts.ready, "pedido por entregar", "pedidos por entregar")}
@@ -76,12 +76,10 @@ export default async function InicioPage() {
         </Link>
       </nav>
 
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link href="/panel/cierre" className={buttonClass("outline")}>
-          Cierre del día
-        </Link>
+      <div className="mt-8 flex justify-center">
         <form action={signOut}>
-          <button type="submit" className={buttonClass("outline")}>
+          <button type="submit" className={buttonClass("outline", "gap-2")}>
+            <LogoutIcon />
             Cerrar sesión
           </button>
         </form>
