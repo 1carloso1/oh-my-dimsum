@@ -206,12 +206,6 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                   <span className="font-display text-xl font-bold">{p.count}</span>
                 </li>
               ))}
-              {closing.production.fillings.map((f) => (
-                <li key={`relleno-${f.name}`} className={rowCls}>
-                  <span>Relleno de {f.name.toLowerCase()}</span>
-                  <span className="font-display text-xl font-bold">{f.count}</span>
-                </li>
-              ))}
               {closing.production.others.map((o) => (
                 <li key={o.name} className={rowCls}>
                   <span>{o.name}</span>

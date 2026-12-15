@@ -169,11 +169,6 @@ export default async function PanelPage({
                       )}
                     </li>
                   ))}
-                  {group.production.fillings.map((f) => (
-                    <li key={`relleno-${f.name}`}>
-                      <span className="font-display text-xl font-bold">{f.count}</span> de {f.name.toLowerCase()}
-                    </li>
-                  ))}
                   {group.production.others.map((o) => (
                     <li key={o.name}>
                       <span className="font-display text-xl font-bold">{o.count}</span> × {o.name}

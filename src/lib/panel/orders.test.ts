@@ -148,20 +148,15 @@ describe("summarizeProduction", () => {
         ],
       },
     ]);
-    expect(s.fillings).toEqual([]);
   });
 
-  it("los pedidos antiguos con relleno sin tipo siguen sumándose aparte", () => {
+  it("un pedido antiguo con relleno sin tipo cuenta sus piezas pero no inventa un desglose", () => {
     const s = summarizeProduction([
       order({
         items: [{ itemId: "gd-6", name: "Plato de 6 piezas", price: 125, quantity: 2, split: { dumpling: 3, gyoza: 3 }, fillings: { Puerco: 4, Res: 2 } }],
       }),
     ]);
-    expect(s.pieces.map((p) => p.byFilling)).toEqual([[], []]);
-    expect(s.fillings).toEqual([
-      { name: "Puerco", count: 8 },
-      { name: "Res", count: 4 },
-    ]);
+    expect(s.pieces.map((p) => [p.count, p.byFilling])).toEqual([[6, []], [6, []]]);
   });
 });
 
@@ -299,19 +294,14 @@ describe("relleno en los pedidos", () => {
     expect(parseOrderRows(raw(null))[0].items[0].fillings).toBeNull();
     expect(parseOrderRows(raw([1]))[0].items[0].fillings).toBeNull();
   });
-  it("lo que hay que preparar incluye las piezas por relleno (multiplicadas por la cantidad)", () => {
+  it("el desglose por relleno ignora los pedidos cancelados", () => {
     const o = order({
-      items: [
-        { itemId: "gd-6", name: "Plato", price: 125, quantity: 2, split: { gyoza: 6 }, fillings: { Puerco: 4, Res: 2 } },
-        { itemId: "gd-8", name: "Plato 8", price: 175, quantity: 1, split: { dumpling: 8 }, fillings: { Puerco: 8 } },
-        { itemId: "gd-6", name: "Plato", price: 125, quantity: 1, split: { gyoza: 6 }, fillings: null },
-      ],
+      items: [{ itemId: "gd-6", name: "Plato", price: 125, quantity: 2, split: { gyoza: 6 }, fillings: { "gyoza|Puerco": 4, "gyoza|Res": 2 } }],
     });
-    expect(summarizeProduction([o]).fillings).toEqual([
-      { name: "Puerco", count: 16 },
-      { name: "Res", count: 4 },
+    expect(summarizeProduction([o]).pieces).toEqual([
+      { id: "gyoza", label: "gyozas", count: 12, byFilling: [{ name: "Puerco", count: 8 }, { name: "Res", count: 4 }] },
     ]);
-    expect(summarizeProduction([{ ...o, status: "cancelada" }]).fillings).toEqual([]);
+    expect(summarizeProduction([{ ...o, status: "cancelada" }]).pieces).toEqual([]);
   });
   it("si falta la columna de rellenos (SQL sin correr) reintenta la consulta sin ella", async () => {
     const calls: string[] = [];

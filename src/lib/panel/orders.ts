@@ -121,15 +121,12 @@ export function parseOrderRows(data: unknown): OrderRow[] {
 export interface ProductionSummary {
   /** `byFilling`: de esas piezas, cuántas de cada relleno (vacío si no se eligió relleno). */
   pieces: { id: string; label: string; count: number; byFilling: { name: string; count: number }[] }[];
-  /** Relleno de pedidos antiguos que no guardaban el tipo de pieza (solo { Puerco: 4 }). */
-  fillings: { name: string; count: number }[];
   others: { name: string; count: number }[];
 }
 
 export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
   const pieces = new Map<string, number>();
   const others = new Map<string, number>();
-  const fillings = new Map<string, number>();
   const byForm = new Map<string, Map<string, number>>();
   for (const order of orders) {
     if (order.status === "cancelada") continue;
@@ -144,10 +141,6 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
             const forForm = byForm.get(p.form) ?? new Map<string, number>();
             forForm.set(p.filling, (forForm.get(p.filling) ?? 0) + count * item.quantity);
             byForm.set(p.form, forForm);
-          }
-        } else {
-          for (const [name, count] of Object.entries((item.fillings ?? {}) as Record<string, number>)) {
-            fillings.set(name, (fillings.get(name) ?? 0) + count * item.quantity);
           }
         }
       } else {
@@ -167,7 +160,6 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => a.name.localeCompare(b.name, "es")),
     })),
-    fillings: [...fillings].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es")),
     others: [...others].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es")),
   };
 }
