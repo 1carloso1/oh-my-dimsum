@@ -197,8 +197,8 @@ export function CheckoutDialog({
                 <li key={l.key} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="text-base font-semibold leading-snug text-brand-cocoa">{l.item.name}</p>
-                    {describeLinePieces(l, fillings, describeSplit) && (
-                      <p className="text-sm font-semibold text-brand-berryText">{describeLinePieces(l, fillings, describeSplit)}</p>
+                    {describeLinePieces(l, fillings) && (
+                      <p className="text-sm font-semibold text-brand-berryText">{describeLinePieces(l, fillings)}</p>
                     )}
                     <p className="text-sm text-brand-cocoaMuted">{formatMXN(l.item.price * l.quantity)}</p>
                   </div>

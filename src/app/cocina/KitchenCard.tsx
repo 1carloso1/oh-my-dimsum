@@ -1,4 +1,5 @@
 import { describeItemFillings, describeItemSplit } from "@/lib/cocina/queue";
+import { isJointMix } from "@/lib/fillings";
 import { formatMXN } from "@/lib/utils";
 import { activeStatuses, formatDay, formatTime, isLocal, paymentLabel, sourceLabel, type OrderRow } from "@/lib/panel/orders";
 import { DeliveryTimer } from "../panel/DeliveryTimer";
@@ -48,7 +49,9 @@ export function KitchenCard({ order, showPayment = false }: { order: OrderRow; s
 
       <ul className="mt-4 space-y-3 border-t-2 border-dotted border-brand-cocoa/20 pt-4">
         {order.items.map((item, i) => {
-          const split = item.split ? describeItemSplit(item.split, item.quantity) : null;
+          // Con relleno por tipo («3 dumplings de puerco…») ya dice todo: no se repite el reparto de gyoza/dumpling
+          const joint = isJointMix(item.fillings);
+          const split = item.split && !joint ? describeItemSplit(item.split, item.quantity) : null;
           const filling = item.fillings ? describeItemFillings(item.fillings, item.quantity) : null;
           return (
             <li key={`${item.itemId}-${i}`} className="text-xl text-brand-cocoa">
@@ -61,7 +64,8 @@ export function KitchenCard({ order, showPayment = false }: { order: OrderRow; s
               )}
               {filling && filling.each && (
                 <span className="mt-1 block text-lg font-bold text-brand-berryText">
-                  Relleno: {filling.each}
+                  {joint ? "" : "Relleno: "}
+                  {filling.each}
                   {filling.total && <span className="block text-base font-semibold text-brand-cocoa">En total: {filling.total}</span>}
                 </span>
               )}

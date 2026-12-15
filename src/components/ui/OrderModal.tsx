@@ -195,7 +195,7 @@ export function OrderModal() {
                 <ul className="divide-y-2 divide-dotted divide-brand-cocoa/15">
                   {lines.map((line) => {
                     const { item, quantity } = line;
-                    const pieces = describeLinePieces(line, fillings, describeSplit);
+                    const pieces = describeLinePieces(line, fillings);
                     const badFillings = soldOutFillingNames(line);
                     return (
                       <li key={line.key} className="py-4">

@@ -104,10 +104,64 @@ describe("summarizeProduction", () => {
       }),
     ]);
     expect(s.pieces).toEqual([
-      { id: "dumpling", label: "dumplings", count: 6 },
-      { id: "gyoza", label: "gyozas", count: 14 },
+      { id: "dumpling", label: "dumplings", count: 6, byFilling: [] },
+      { id: "gyoza", label: "gyozas", count: 14, byFilling: [] },
     ]);
     expect(s.others).toEqual([{ name: "Porción extra de salsa", count: 3 }]);
+  });
+
+  it("desglosa cada tipo de pieza por relleno, multiplicando por la cantidad", () => {
+    const s = summarizeProduction([
+      order({
+        items: [
+          // 6 piezas: 3 dumplings y 3 gyozas, cada tipo con su relleno
+          {
+            itemId: "gd-6",
+            name: "Plato de 6 piezas",
+            price: 125,
+            quantity: 1,
+            split: { dumpling: 3, gyoza: 3 },
+            fillings: { "dumpling|Res": 3, "gyoza|Puerco": 3 },
+          },
+          { itemId: "gd-12", name: "Plato de 12 piezas", price: 230, quantity: 1, split: { dumpling: 12 }, fillings: { "dumpling|Puerco": 12 } },
+          { itemId: "gd-8", name: "Plato de 8 piezas", price: 175, quantity: 2, split: { gyoza: 8 }, fillings: { "gyoza|Res": 8 } },
+        ],
+      }),
+    ]);
+    expect(s.pieces).toEqual([
+      {
+        id: "dumpling",
+        label: "dumplings",
+        count: 15,
+        byFilling: [
+          { name: "Puerco", count: 12 },
+          { name: "Res", count: 3 },
+        ],
+      },
+      {
+        id: "gyoza",
+        label: "gyozas",
+        count: 19,
+        byFilling: [
+          { name: "Puerco", count: 3 },
+          { name: "Res", count: 16 },
+        ],
+      },
+    ]);
+    expect(s.fillings).toEqual([]);
+  });
+
+  it("los pedidos antiguos con relleno sin tipo siguen sumándose aparte", () => {
+    const s = summarizeProduction([
+      order({
+        items: [{ itemId: "gd-6", name: "Plato de 6 piezas", price: 125, quantity: 2, split: { dumpling: 3, gyoza: 3 }, fillings: { Puerco: 4, Res: 2 } }],
+      }),
+    ]);
+    expect(s.pieces.map((p) => p.byFilling)).toEqual([[], []]);
+    expect(s.fillings).toEqual([
+      { name: "Puerco", count: 8 },
+      { name: "Res", count: 4 },
+    ]);
   });
 });
 

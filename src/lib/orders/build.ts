@@ -5,7 +5,7 @@ import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
 import type { LocalSaleDay } from "@/lib/localSale";
 import { describeOrderInfo, validateDetails, type DetailErrors, type OrderMessageInfo } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
-import { asksFilling, fillingTypes } from "@/lib/fillings";
+import { asksFilling, isValidMix, mixKey, normalizeMix, parseMixKey } from "@/lib/fillings";
 import type { LiveFilling } from "@/lib/menu/types";
 import { orderLimits } from "./limits";
 import type { OrderRequest } from "./payload";
@@ -28,7 +28,7 @@ export interface CreateOrderArgs {
     price: number;
     quantity: number;
     split?: Record<string, number>;
-    /** Rellenos por NOMBRE del momento, ej. { Puerco: 4, Res: 2 }. */
+    /** Relleno por tipo y NOMBRE del momento, ej. { "dumpling|Puerco": 3, "gyoza|Res": 3 }. */
     fillings?: Record<string, number>;
   }[];
 }
@@ -44,7 +44,7 @@ export interface ResolvedLine {
   item: MenuItem;
   quantity: number;
   split?: Record<string, number>;
-  /** Rellenos por NOMBRE del momento (así se guardan en el pedido). */
+  /** Relleno por tipo y NOMBRE del momento (así se guarda en el pedido). */
   fillings?: Record<string, number>;
 }
 
@@ -53,12 +53,12 @@ export type ResolveResult = { ok: true; lines: ResolvedLine[]; total: number } |
 /**
  * Convierte las líneas que mandó el navegador en líneas confiables: producto y PRECIO salen del menú del servidor,
  * el reparto debe sumar las piezas del producto, y las líneas repetidas se unen (máximo por producto).
- * Con 2 o más rellenos visibles (`fillings`), cada producto con piezas debe traer un reparto de rellenos válido y de
- * rellenos que se puedan elegir hoy; con menos, no debe traer ninguno. En el pedido el relleno se guarda por su nombre.
+ * Con 2 o más rellenos visibles (`fillings`), cada producto con piezas debe traer el relleno de cada tipo («dumpling|puerco»: 3…),
+ * coherente con su reparto de gyoza/dumpling y con rellenos que se puedan elegir hoy; con menos, no debe traer ninguno.
+ * En el pedido el relleno se guarda por su nombre («dumpling|Puerco»).
  * Lo comparten los pedidos de la web y los de la caja.
  */
 export function resolveLines(raw: OrderRequest["lines"], items: MenuItem[] = allItems, fillings: LiveFilling[] = []): ResolveResult {
-  const fTypes = fillingTypes(fillings);
   const merged = new Map<string, ResolvedLine>();
   for (const l of raw) {
     const item = items.find((m) => m.id === l.id);
@@ -75,13 +75,20 @@ export function resolveLines(raw: OrderRequest["lines"], items: MenuItem[] = all
     let byId: Record<string, number> | undefined;
     let named: Record<string, number> | undefined;
     if (asksFilling(item, fillings)) {
-      if (!isValidSplit(l.fillings, item.pieces!, fTypes)) return { ok: false, error: `Elige el relleno de «${item.name}».` };
-      byId = normalizeSplit(l.fillings!, fTypes);
-      const gone = fillings.filter((f) => f.soldOut && (byId![f.id] ?? 0) > 0).map((f) => f.name);
+      if (!isValidMix(l.fillings, split, fillings.map((f) => f.id))) return { ok: false, error: `Elige el relleno de «${item.name}».` };
+      byId = normalizeMix(l.fillings!);
+      const used = new Set(Object.keys(byId).map((k) => parseMixKey(k)!.filling));
+      const gone = fillings.filter((f) => f.soldOut && used.has(f.id)).map((f) => f.name);
       if (gone.length > 0) {
         return { ok: false, error: `Se agotó el relleno de ${gone.join(" y ").toLowerCase()}. Cambia el relleno de «${item.name}» en tu pedido.` };
       }
-      named = Object.fromEntries(Object.entries(byId).map(([id, n]) => [fillings.find((f) => f.id === id)!.name, n]));
+      // En el pedido el relleno se guarda por su nombre: «dumpling|Puerco»
+      named = Object.fromEntries(
+        Object.entries(byId).map(([key, n]) => {
+          const p = parseMixKey(key)!;
+          return [mixKey(p.form, fillings.find((f) => f.id === p.filling)!.name), n];
+        }),
+      );
     } else if (l.fillings) {
       return { ok: false, error: "Cambiaron los rellenos disponibles. Revisa tu pedido." };
     }

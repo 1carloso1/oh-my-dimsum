@@ -30,7 +30,7 @@ export function buildOrderMessage(lines: OrderLine[], total: number, info?: Orde
   const detail = lines
     .map((line) => {
       const { item, quantity } = line;
-      const text = describeLinePieces(line, fillings, describeSplit);
+      const text = describeLinePieces(line, fillings);
       const pieces = text ? ` (${text})` : "";
       return `• ${quantity} × ${item.name}${pieces} — ${formatMXN(item.price * quantity)}`;
     })

@@ -42,6 +42,7 @@ En `/panel` hay cuatro pestañas: **Pedidos, Menú, Horarios y Cierre**. En **Me
 - **Agregar** productos, categorías (con su color) y pestañas nuevas.
 - **Subir y bajar** el orden de productos, categorías y pestañas (botones dentro de *Editar*).
 - **Borrar** un producto (con confirmación). Los pedidos ya hechos no cambian. Si solo es temporal, mejor *Oculto*.
+- **Borrar una categoría o una pestaña** (dentro de su «Editar»): la confirmación dice cuántos productos (y categorías) se van con ella. Los pedidos ya hechos no cambian porque guardan su propio nombre y precio. Si solo es temporal, mejor *Oculto*.
 
 Los cambios se guardan al momento; la página pública los muestra en menos de un minuto y la caja y los pedidos al instante.
 Las categorías y pestañas no se borran (se ocultan). Una pestaña nueva usa la mascota como foto hasta que se agregue una en
@@ -132,9 +133,9 @@ lleva una franja de ese color para reconocerla de un vistazo.
 ## Rellenos (puerco, res a futuro…)
 
 - Se administran en **Administración → Menú → Rellenos**: cada relleno tiene estado (Disponible, Agotado hoy, Agotado hasta avisar, Oculto), nombre, descripción y orden; se pueden agregar y borrar. La **res** viene *oculta* desde el SQL: se activa ahí cuando la empieces a vender.
-- **Con un solo relleno visible no se le pregunta nada al cliente**: el pedido se ve y se guarda igual que siempre. En cuanto hay **dos o más visibles**, cada plato, paquete o pieza suelta pide elegir el relleno, aparte de gyoza/dumpling, y se puede repartir («4 de puerco y 2 de res», «Mitad y mitad»). Un relleno agotado se ve con su etiqueta pero no se puede elegir.
+- **Con un solo relleno visible no se le pregunta nada al cliente**: el pedido se ve y se guarda igual que siempre. En cuanto hay **dos o más visibles**, cada plato, paquete o pieza suelta pide elegir el relleno **de cada tipo de pieza**: primero se reparte gyoza/dumpling y luego, de los N dumplings, cuántos son de puerco y cuántos de res, y lo mismo con las M gyozas («3 dumplings de res y 3 gyozas de puerco»). Así cocina sabe exactamente qué preparar. Un relleno agotado se ve con su etiqueta pero no se puede elegir.
 - El servidor (página, caja y pedidos de WhatsApp capturados en caja) valida el relleno igual que el reparto de gyoza/dumpling; un relleno agotado u oculto se rechaza con un mensaje claro.
-- En el pedido el relleno se guarda **por su nombre del momento** (`order_items.fillings`, ej. `{"Puerco": 4, "Res": 2}`), igual que el nombre y precio del producto: si luego renombras o borras un relleno, los pedidos viejos se leen igual. Por eso dos rellenos no pueden llamarse igual.
-- Se ve en cocina (por pieza y en total por hacer), en el historial y el panel de pedidos, en la caja, en el mensaje de WhatsApp, en «Por preparar» y en el cierre del día.
+- En el pedido el relleno se guarda **por su nombre del momento** (`order_items.fillings`, ej. `{"dumpling|Puerco": 3, "gyoza|Res": 3}`: tipo de pieza, «|» y relleno; no necesita SQL nuevo porque la columna acepta cualquier objeto). Los pedidos de prueba anteriores, que guardaban solo `{"Puerco": 4}`, se siguen leyendo, igual que el nombre y precio del producto: si luego renombras o borras un relleno, los pedidos viejos se leen igual. Por eso dos rellenos no pueden llamarse igual.
+- Se ve en cocina (por pieza y en «Total por preparar», con el desglose por relleno dentro de cada tipo: «15 dumplings · 12 de puerco · 3 de res»), en el historial y el panel de pedidos, en la caja, en el mensaje de WhatsApp, en «Por preparar» y en el cierre del día.
 - Orden para actualizar: **primero** correr `supabase/migrations/20261215120000_rellenos.sql` en Supabase → SQL Editor, **después** subir la versión nueva. (Si se sube antes, la página y las pantallas del personal siguen funcionando —la columna nueva se pide con reintento— pero el editor de rellenos avisa que falta el SQL.)
 - Los nombres de los rellenos de respaldo (cuando la base no tiene la tabla) están en `src/lib/data/fillings.ts`.

@@ -1,4 +1,5 @@
 import { pieceTypes } from "@/lib/data/pieceTypes";
+import { isJointMix, parseMixKey } from "@/lib/fillings";
 import { zonaHoraria } from "@/lib/data/schedule";
 import { capitalize } from "@/lib/utils";
 
@@ -10,7 +11,10 @@ export interface OrderItemRow {
   price: number;
   quantity: number;
   split: Record<string, number> | null;
-  /** Relleno por NOMBRE del momento ({ Puerco: 4, Res: 2 }); null si no se eligió (pedidos anteriores o un solo relleno). */
+  /**
+   * Relleno por tipo y NOMBRE del momento ({ "dumpling|Puerco": 3, "gyoza|Res": 3 }); null si no se eligió (pedidos anteriores o
+   * un solo relleno). Los primeros pedidos con relleno guardaban solo { Puerco: 4, Res: 2 }.
+   */
   fillings?: Record<string, number> | null;
 }
 
@@ -115,8 +119,9 @@ export function parseOrderRows(data: unknown): OrderRow[] {
 
 /** Qué hay que preparar: piezas por tipo (según el reparto) y el resto de productos por nombre. */
 export interface ProductionSummary {
-  pieces: { id: string; label: string; count: number }[];
-  /** Piezas por relleno (por nombre), solo de lo que trae relleno elegido. */
+  /** `byFilling`: de esas piezas, cuántas de cada relleno (vacío si no se eligió relleno). */
+  pieces: { id: string; label: string; count: number; byFilling: { name: string; count: number }[] }[];
+  /** Relleno de pedidos antiguos que no guardaban el tipo de pieza (solo { Puerco: 4 }). */
   fillings: { name: string; count: number }[];
   others: { name: string; count: number }[];
 }
@@ -125,6 +130,7 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
   const pieces = new Map<string, number>();
   const others = new Map<string, number>();
   const fillings = new Map<string, number>();
+  const byForm = new Map<string, Map<string, number>>();
   for (const order of orders) {
     if (order.status === "cancelada") continue;
     for (const item of order.items) {
@@ -132,8 +138,17 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
         for (const [type, count] of Object.entries(item.split)) {
           pieces.set(type, (pieces.get(type) ?? 0) + count * item.quantity);
         }
-        for (const [name, count] of Object.entries(item.fillings ?? {})) {
-          fillings.set(name, (fillings.get(name) ?? 0) + count * item.quantity);
+        if (isJointMix(item.fillings)) {
+          for (const [key, count] of Object.entries(item.fillings)) {
+            const p = parseMixKey(key)!;
+            const forForm = byForm.get(p.form) ?? new Map<string, number>();
+            forForm.set(p.filling, (forForm.get(p.filling) ?? 0) + count * item.quantity);
+            byForm.set(p.form, forForm);
+          }
+        } else {
+          for (const [name, count] of Object.entries((item.fillings ?? {}) as Record<string, number>)) {
+            fillings.set(name, (fillings.get(name) ?? 0) + count * item.quantity);
+          }
         }
       } else {
         others.set(item.name, (others.get(item.name) ?? 0) + item.quantity);
@@ -148,6 +163,9 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
       id,
       label: pieceTypes.find((t) => t.id === id)?.plural ?? id,
       count: pieces.get(id)!,
+      byFilling: [...(byForm.get(id) ?? [])]
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => a.name.localeCompare(b.name, "es")),
     })),
     fillings: [...fillings].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es")),
     others: [...others].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es")),

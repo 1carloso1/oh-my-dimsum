@@ -11,8 +11,10 @@ import {
   addMenuFilling,
   addMenuItem,
   addMenuSheet,
+  deleteMenuCategory,
   deleteMenuFilling,
   deleteMenuItem,
+  deleteMenuSheet,
   moveMenuRow,
   saveMenuCategory,
   saveMenuFilling,
@@ -239,6 +241,32 @@ const categoryFields = (c: Partial<CategoryRow>): Field[] => [
   { name: "tone", label: "Color del recuadro", type: "tone", value: c.tone ?? "outline" },
 ];
 
+/** Botón «Borrar …» que pide confirmar antes de borrar (y dice qué se va con ello). */
+function DeleteWithConfirm({ label, warning, onConfirm }: { label: string; warning: ReactNode; onConfirm: () => Promise<AdminResult> }) {
+  const [confirming, setConfirming] = useState(false);
+  const del = useRun();
+  return confirming ? (
+    <div className="rounded-2xl bg-brand-blush/40 p-3">
+      <p className="text-base text-brand-cocoa">{warning}</p>
+      <div className="mt-2 flex gap-2">
+        <button type="button" disabled={del.pending} onClick={() => del.run(onConfirm)} className={danger}>
+          Sí, borrar
+        </button>
+        <button type="button" onClick={() => setConfirming(false)} className={quiet}>
+          No
+        </button>
+      </div>
+      <ErrorText text={del.error} />
+    </div>
+  ) : (
+    <button type="button" onClick={() => setConfirming(true)} className={danger}>
+      {label}
+    </button>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** Enlace "Editar" que abre o cierra el formulario de su fila. */
 function EditToggle({ open, onClick, label, name }: { open: boolean; onClick: () => void; label: string; name: string }) {
   return (
@@ -350,8 +378,18 @@ function CategoryCard({ category, items, today, sheetMode }: { category: Categor
             onDone={() => setEditing(false)}
             onCancel={() => setEditing(false)}
           />
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-start gap-3">
             <MoveButtons kind="category" id={category.id} name={category.title} />
+            <DeleteWithConfirm
+              label="Borrar categoría"
+              warning={
+                <>
+                  ¿Borrar la categoría «{category.title}»{items.length > 0 ? <> y {plural(items.length, "producto", "productos")} que tiene</> : ""}? Los pedidos
+                  ya hechos no cambian. Si solo quieres quitarla por un tiempo, mejor ponla en «Oculto».
+                </>
+              }
+              onConfirm={() => deleteMenuCategory(category.id)}
+            />
           </div>
         </div>
       )}
@@ -497,8 +535,27 @@ function SheetSection({ sheet, categories, items, today }: { sheet: SheetRow; ca
             onDone={() => setEditing(false)}
             onCancel={() => setEditing(false)}
           />
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-start gap-3">
             <MoveButtons kind="sheet" id={sheet.id} name={sheet.label} />
+            <DeleteWithConfirm
+              label="Borrar pestaña"
+              warning={
+                <>
+                  ¿Borrar la pestaña «{sheet.label}»
+                  {categories.length > 0 ? (
+                    <>
+                      {" "}
+                      con {plural(categories.length, "categoría", "categorías")} y{" "}
+                      {plural(items.filter((i) => categories.some((c) => c.id === i.category_id)).length, "producto", "productos")}
+                    </>
+                  ) : (
+                    ""
+                  )}
+                  ? Los pedidos ya hechos no cambian. Si solo quieres quitarla por un tiempo, mejor ponla en «Oculto».
+                </>
+              }
+              onConfirm={() => deleteMenuSheet(sheet.id)}
+            />
           </div>
         </div>
       )}

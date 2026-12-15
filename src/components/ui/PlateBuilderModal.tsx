@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import type { MenuItem, PieceSplit, PieceType } from "@/types";
 import { useMenu } from "@/hooks/useMenu";
 import { useOrder } from "@/hooks/useOrder";
-import { asksFilling, fillingTypes } from "@/lib/fillings";
+import { asksFilling, fillingTypes, mixKey } from "@/lib/fillings";
 import { halfAndHalfLabel, pieceTypes } from "@/lib/data/pieceTypes";
 import { allOf, decrementSplit, evenSplit, incrementSplit, isValidSplit, splitTotal } from "@/lib/orderLines";
 import { cn, formatMXN } from "@/lib/utils";
@@ -63,35 +63,65 @@ export function PlateBuilderModal() {
   );
 }
 
+/** Relleno ya elegido por tipo: { dumpling: { puerco: 2, res: 1 }, gyoza: {...} }. */
+type FillBy = Record<string, PieceSplit>;
+
+const sum = (split: PieceSplit | undefined) => (split ? splitTotal(split) : 0);
+
 function BuilderBody({ item, onClose }: { item: MenuItem; onClose: () => void }) {
   const { add } = useOrder();
   const { fillings } = useMenu();
   const pieces = item.pieces ?? 0;
   const hintId = useId();
 
-  // Relleno: solo se pregunta con 2 o más rellenos visibles. Los agotados se ven pero no se pueden elegir.
+  // Relleno: solo se pregunta con 2 o más rellenos visibles, y se elige POR TIPO de pieza (los N dumplings, las M gyozas),
+  // para que cocina sepa exactamente qué hacer. Los agotados se ven pero no se pueden elegir.
   const askFilling = asksFilling(item, fillings);
   const fTypes = useMemo(() => fillingTypes(fillings), [fillings]);
   const soldOut = useMemo(() => new Set(fillings.filter((f) => f.soldOut).map((f) => f.id)), [fillings]);
   const choosable = fTypes.filter((t) => !soldOut.has(t.id));
 
   const [split, setSplit] = useState<PieceSplit>({});
-  // Si solo queda un relleno que se pueda elegir, ya viene elegido.
-  const [fillSplit, setFillSplit] = useState<PieceSplit>(() => (choosable.length === 1 ? allOf(choosable[0].id, pieces) : {}));
+  const [fillBy, setFillBy] = useState<FillBy>({});
+
+  // Al cambiar el reparto de gyoza/dumpling, el relleno de cada tipo se ajusta: si solo se puede elegir un relleno ya viene
+  // elegido; si el tipo quedó con menos piezas de las ya repartidas, se vuelve a elegir; si no hay piezas de ese tipo, se quita.
+  const changeSplit = (next: PieceSplit) => {
+    setSplit(next);
+    setFillBy((prev) => {
+      const out: FillBy = {};
+      for (const t of pieceTypes) {
+        const n = next[t.id] ?? 0;
+        if (n === 0) continue;
+        if (choosable.length === 1) out[t.id] = allOf(choosable[0].id, n);
+        else out[t.id] = sum(prev[t.id]) > n ? {} : (prev[t.id] ?? {});
+      }
+      return out;
+    });
+  };
 
   const formComplete = isValidSplit(split, pieces);
-  const fillComplete = !askFilling || isValidSplit(fillSplit, pieces, fTypes);
-  const complete = formComplete && fillComplete;
+  const typesInUse = pieceTypes.filter((t) => (split[t.id] ?? 0) > 0);
+  const incomplete = askFilling ? typesInUse.find((t) => !isValidSplit(fillBy[t.id], split[t.id] ?? 0, fTypes)) : undefined;
+  const complete = formComplete && !incomplete;
 
   const confirm = () => {
     if (!complete) return;
-    add(item, split, askFilling ? fillSplit : undefined);
+    const mix: PieceSplit = {};
+    if (askFilling) {
+      for (const t of typesInUse) {
+        for (const [id, n] of Object.entries(fillBy[t.id] ?? {})) if (n > 0) mix[mixKey(t.id, id)] = n;
+      }
+    }
+    add(item, split, askFilling ? mix : undefined);
     onClose();
   };
 
   const missingText = !formComplete
     ? `Falta repartir gyoza/dumpling (${splitTotal(split)} de ${pieces})`
-    : `Falta elegir el relleno (${splitTotal(fillSplit)} de ${pieces})`;
+    : incomplete
+      ? `Falta elegir el relleno de ${split[incomplete.id]} ${(split[incomplete.id] ?? 0) === 1 ? incomplete.singular : incomplete.plural} (${sum(fillBy[incomplete.id])} de ${split[incomplete.id]})`
+      : "";
 
   return (
     <>
@@ -120,32 +150,36 @@ function BuilderBody({ item, onClose }: { item: MenuItem; onClose: () => void })
           types={pieceTypes}
           choosable={pieceTypes}
           split={split}
-          onChange={setSplit}
+          onChange={(u) => changeSplit(typeof u === "function" ? u(split) : u)}
           pieces={pieces}
           noun={(t) => `de ${t.singular}`}
           only={(t) => t.plural}
         />
 
-        {askFilling && (
-          <div className="mt-6 border-t-2 border-dashed border-brand-blush pt-5">
-            <SplitSection
-              heading="Relleno"
-              types={fTypes}
-              choosable={choosable}
-              soldOut={soldOut}
-              notes={Object.fromEntries(fillings.map((f) => [f.id, f.description]))}
-              split={fillSplit}
-              onChange={setFillSplit}
-              pieces={pieces}
-              noun={(t) => `de relleno ${t.label.toLowerCase()}`}
-              only={(t) => t.label.toLowerCase()}
-            />
-          </div>
-        )}
-
+        {/* Un bloque de relleno por cada tipo que se pidió */}
+        {askFilling &&
+          typesInUse.map((t, i) => {
+            const n = split[t.id] ?? 0;
+            return (
+              <div key={t.id} className="mt-6 border-t-2 border-dashed border-brand-blush pt-5">
+                <SplitSection
+                  heading={`Relleno de ${n} ${n === 1 ? t.singular : t.plural}`}
+                  types={fTypes}
+                  choosable={choosable}
+                  soldOut={soldOut}
+                  notes={i === 0 ? Object.fromEntries(fillings.map((f) => [f.id, f.description])) : {}}
+                  split={fillBy[t.id] ?? {}}
+                  onChange={(u) => setFillBy((prev) => ({ ...prev, [t.id]: typeof u === "function" ? u(prev[t.id] ?? {}) : u }))}
+                  pieces={n}
+                  noun={(f) => `de relleno ${f.label.toLowerCase()} en ${n === 1 ? t.singular : t.plural}`}
+                  only={(f) => f.label.toLowerCase()}
+                />
+              </div>
+            );
+          })}
       </div>
 
-      {/* Pegado abajo: con dos secciones la ventana es larga y el botón siempre debe verse */}
+      {/* Pegado abajo: con varias secciones la ventana es larga y el botón siempre debe verse */}
       <div className="sticky bottom-0 border-t-2 border-dashed border-brand-blush bg-brand-bg px-6 pb-6 pt-3">
         <p id={hintId} aria-live="polite" className="mb-2 text-base font-semibold text-brand-cocoa">
           {complete ? `Listo: ${pieces} piezas` : missingText}
@@ -267,7 +301,7 @@ function SplitSection({
           />
         </div>
         <p className="mt-1 text-sm text-brand-cocoaMuted">
-          {total === pieces ? `${total} de ${pieces} piezas` : `Llevas ${total} de ${pieces}`}
+          {total === pieces ? `${total} de ${pieces} ${pieces === 1 ? "pieza" : "piezas"}` : `Llevas ${total} de ${pieces}`}
         </p>
       </div>
     </section>

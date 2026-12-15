@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { describeSplit } from "@/lib/orderLines";
-import { describeNamedFillings } from "@/lib/fillings";
+import { describeStoredPieces } from "@/lib/fillings";
 import { sortActiveSales, summarizeSales } from "@/lib/caja/sales";
 import {
   activeStatuses,
@@ -128,7 +128,7 @@ function SaleCard({ order: o }: { order: OrderRow }) {
       <p className="mt-2 text-sm text-brand-cocoa">
         {o.items
           .map((i) => {
-            const detail = [i.split ? describeSplit(i.split) : "", i.fillings ? describeNamedFillings(i.fillings) : ""].filter(Boolean).join(" · ");
+            const detail = describeStoredPieces(i);
             return `${i.quantity} × ${i.name}${detail ? ` (${detail})` : ""}`;
           })
           .join(" · ")}

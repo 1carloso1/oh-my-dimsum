@@ -116,8 +116,8 @@ describe("summarizeClosing", () => {
   it("cuenta las piezas por tipo según el reparto y la cantidad", () => {
     // 2 × (4+2) + 1 × (3+3) + 1 × (3+3) = 14 dumplings y 10 gyozas
     expect(c.production.pieces).toEqual([
-      { id: "dumpling", label: "dumplings", count: 14 },
-      { id: "gyoza", label: "gyozas", count: 10 },
+      { id: "dumpling", label: "dumplings", count: 14, byFilling: [] },
+      { id: "gyoza", label: "gyozas", count: 10, byFilling: [] },
     ]);
     expect(c.totalPieces).toBe(24);
     expect(c.production.others).toEqual([{ name: "Rollo primavera (3 pzas.)", count: 2 }]);

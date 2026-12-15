@@ -137,4 +137,14 @@ describe("relleno en cocina", () => {
     expect(describeItemFillings({ Puerco: 4, Res: 2 }, 1)).toEqual({ each: "4 de puerco y 2 de res", total: null });
     expect(describeItemFillings({ Puerco: 4, Res: 2 }, 3)).toEqual({ each: "4 de puerco y 2 de res", total: "12 de puerco y 6 de res" });
   });
+
+  it("con relleno por tipo dice cuántos dumplings y cuántas gyozas de cada relleno", async () => {
+    const { describeItemFillings } = await import("./queue");
+    const mix = { "dumpling|Res": 3, "gyoza|Puerco": 3 };
+    expect(describeItemFillings(mix, 1)).toEqual({ each: "3 dumplings de res y 3 gyozas de puerco", total: null });
+    expect(describeItemFillings(mix, 2)).toEqual({
+      each: "3 dumplings de res y 3 gyozas de puerco",
+      total: "6 dumplings de res y 6 gyozas de puerco",
+    });
+  });
 });

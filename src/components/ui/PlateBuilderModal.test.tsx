@@ -57,39 +57,56 @@ const add = () => screen.getByRole("button", { name: /Agregar al pedido/ }) as H
 const cart = () => within(screen.getByRole("list", { name: "carrito" })).queryAllByRole("listitem").map((li) => li.textContent);
 
 describe("armar un plato con relleno", () => {
-  it("con dos rellenos visibles pide gyoza/dumpling Y relleno, y no deja agregar hasta completar ambos", () => {
+  const forma = () => screen.getByRole("region", { name: "Gyoza o dumpling" });
+  const de = (name: string) => screen.getByRole("region", { name });
+
+  it("con dos rellenos visibles pide el relleno de CADA tipo de pieza y no deja agregar hasta completar todo", () => {
     setup("disponible");
-    const forma = screen.getByRole("region", { name: "Gyoza o dumpling" });
-    const relleno = screen.getByRole("region", { name: "Relleno" });
-    expect(within(relleno).getByText("Carne de puerco con calabaza, zanahoria, apio y cebollín.")).toBeTruthy();
     expect(add().disabled).toBe(true);
 
-    fireEvent.click(within(forma).getByRole("button", { name: "Mitad y mitad" }));
-    expect(add().disabled).toBe(true); // falta el relleno
-    expect(screen.getByText(/Falta elegir el relleno/)).toBeTruthy();
+    fireEvent.click(within(forma()).getByRole("button", { name: "Mitad y mitad" })); // 3 dumplings y 3 gyozas
+    expect(add().disabled).toBe(true);
+    expect(screen.getByText(/Falta elegir el relleno de 3 dumplings/)).toBeTruthy();
+    expect(within(de("Relleno de 3 dumplings")).getByText("Carne de puerco con calabaza, zanahoria, apio y cebollín.")).toBeTruthy();
 
-    fireEvent.click(within(relleno).getByRole("button", { name: "Solo puerco" }));
+    fireEvent.click(within(de("Relleno de 3 dumplings")).getByRole("button", { name: "Solo puerco" }));
+    expect(add().disabled).toBe(true); // faltan las gyozas
+    expect(screen.getByText(/Falta elegir el relleno de 3 gyozas/)).toBeTruthy();
+
+    fireEvent.click(within(de("Relleno de 3 gyozas")).getByRole("button", { name: "Solo res" }));
     expect(add().disabled).toBe(false);
     fireEvent.click(add());
-    expect(cart()).toEqual(["gd-6|dumpling:3,gyoza:3|r:puerco:6"]);
+    expect(cart()).toEqual(["gd-6|dumpling:3,gyoza:3|r:dumpling|puerco:3,gyoza|res:3"]);
   });
 
-  it("el relleno se puede repartir pieza por pieza (4 de puerco y 2 de res)", () => {
+  it("cada tipo se reparte pieza por pieza (de las 6 gyozas, 4 de puerco y 2 de res)", () => {
     setup("disponible");
-    const forma = screen.getByRole("region", { name: "Gyoza o dumpling" });
-    const relleno = screen.getByRole("region", { name: "Relleno" });
-    fireEvent.click(within(forma).getByRole("button", { name: "Solo gyozas" }));
+    fireEvent.click(within(forma()).getByRole("button", { name: "Solo gyozas" }));
+    expect(screen.queryByRole("region", { name: /Relleno de .* dumplings/ })).toBeNull();
+    const relleno = de("Relleno de 6 gyozas");
     fireEvent.click(within(relleno).getByRole("button", { name: "Mitad y mitad" })); // 3 y 3
-    fireEvent.click(within(relleno).getByRole("button", { name: "Agregar una pieza de relleno puerco" })); // 4 y 2
-    expect(within(relleno).getByLabelText("4 de relleno puerco")).toBeTruthy();
-    expect(within(relleno).getByLabelText("2 de relleno res")).toBeTruthy();
+    fireEvent.click(within(relleno).getByRole("button", { name: "Agregar una pieza de relleno puerco en gyozas" })); // 4 y 2
+    expect(within(relleno).getByLabelText("4 de relleno puerco en gyozas")).toBeTruthy();
+    expect(within(relleno).getByLabelText("2 de relleno res en gyozas")).toBeTruthy();
     fireEvent.click(add());
-    expect(cart()).toEqual(["gd-6|gyoza:6|r:puerco:4,res:2"]);
+    expect(cart()).toEqual(["gd-6|gyoza:6|r:gyoza|puerco:4,gyoza|res:2"]);
+  });
+
+  it("si cambia el reparto de gyoza/dumpling, el relleno que ya no cuadra se vuelve a elegir", () => {
+    setup("disponible");
+    fireEvent.click(within(forma()).getByRole("button", { name: "Solo gyozas" }));
+    fireEvent.click(within(de("Relleno de 6 gyozas")).getByRole("button", { name: "Solo res" }));
+    expect(add().disabled).toBe(false);
+    fireEvent.click(within(forma()).getByRole("button", { name: "Mitad y mitad" }));
+    // las gyozas bajaron de 6 a 3: su relleno se pide otra vez, y los dumplings también
+    expect(add().disabled).toBe(true);
+    expect(de("Relleno de 3 gyozas")).toBeTruthy();
+    expect(de("Relleno de 3 dumplings")).toBeTruthy();
   });
 
   it("con un solo relleno visible no pregunta el relleno: todo como antes", () => {
     setup("oculto");
-    expect(screen.queryByRole("region", { name: "Relleno" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Relleno/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Mitad y mitad" }));
     fireEvent.click(add());
     expect(cart()).toEqual(["gd-6|dumpling:3,gyoza:3"]);
@@ -97,13 +114,13 @@ describe("armar un plato con relleno", () => {
 
   it("si la res está agotada se ve con su etiqueta, no se puede elegir y el puerco ya viene elegido", () => {
     setup("agotado");
-    const relleno = screen.getByRole("region", { name: "Relleno" });
+    fireEvent.click(within(forma()).getByRole("button", { name: "Solo dumplings" }));
+    const relleno = de("Relleno de 6 dumplings");
     expect(within(relleno).getByText("Agotado")).toBeTruthy();
-    expect((within(relleno).getByRole("button", { name: "Agregar una pieza de relleno res" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(relleno).getByRole("button", { name: "Agregar una pieza de relleno res en dumplings" }) as HTMLButtonElement).disabled).toBe(true);
     expect(within(relleno).queryByRole("button", { name: "Mitad y mitad" })).toBeNull();
-    fireEvent.click(within(screen.getByRole("region", { name: "Gyoza o dumpling" })).getByRole("button", { name: "Solo dumplings" }));
     expect(add().disabled).toBe(false);
     fireEvent.click(add());
-    expect(cart()).toEqual(["gd-6|dumpling:6|r:puerco:6"]);
+    expect(cart()).toEqual(["gd-6|dumpling:6|r:dumpling|puerco:6"]);
   });
 });

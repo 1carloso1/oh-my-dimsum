@@ -148,6 +148,11 @@ export default async function CocinaPage({
                   {group.production.pieces.map((p) => (
                     <li key={p.id}>
                       <span className="font-display text-3xl font-bold">{p.count}</span> {p.label}
+                      {p.byFilling.length > 0 && (
+                        <span className="block text-base font-semibold text-brand-berryText">
+                          {p.byFilling.map((f) => `${f.count} de ${f.name.toLowerCase()}`).join(" · ")}
+                        </span>
+                      )}
                     </li>
                   ))}
                   {group.production.fillings.map((f) => (

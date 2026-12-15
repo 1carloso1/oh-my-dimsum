@@ -28,11 +28,15 @@ export function parseOrderRequest(raw: unknown): ParseResult {
       return invalid("Cantidad inválida.");
     }
     // El reparto de piezas y el de rellenos tienen la misma forma: { tipo: número de piezas }
-    for (const part of [split, fillings]) {
+    // (el relleno lleva llaves «tipo|relleno»: más largas y más numerosas)
+    for (const [part, maxEntries, maxKey] of [[split, 10, 30], [fillings, 40, 90]] as const) {
       if (part === undefined) continue;
       if (!part || typeof part !== "object" || Array.isArray(part)) return invalid("Pedido inválido.");
       const entries = Object.entries(part as Record<string, unknown>);
-      if (entries.length > 10 || entries.some(([k, v]) => k.length > 30 || typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 99)) {
+      if (
+        entries.length > maxEntries ||
+        entries.some(([k, v]) => k.length > maxKey || typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 99)
+      ) {
         return invalid("Reparto de piezas inválido.");
       }
     }

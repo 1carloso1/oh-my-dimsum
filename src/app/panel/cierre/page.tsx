@@ -195,7 +195,14 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
             <ul className="mt-1 divide-y divide-dotted divide-brand-cocoa/20">
               {closing.production.pieces.map((p) => (
                 <li key={p.id} className={rowCls}>
-                  <span>{p.label}</span>
+                  <span>
+                    {p.label}
+                    {p.byFilling.length > 0 && (
+                      <span className="block text-sm text-brand-cocoaMuted">
+                        {p.byFilling.map((f) => `${f.count} de ${f.name.toLowerCase()}`).join(" · ")}
+                      </span>
+                    )}
+                  </span>
                   <span className="font-display text-xl font-bold">{p.count}</span>
                 </li>
               ))}

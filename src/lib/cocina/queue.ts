@@ -1,5 +1,5 @@
 import { describeSplit } from "@/lib/orderLines";
-import { describeNamedFillings } from "@/lib/fillings";
+import { describeStoredMix } from "@/lib/fillings";
 import { formatDay, type DayGroup, type OrderRow, type OrderStatus, type StatusAction } from "@/lib/panel/orders";
 import type { PieceSplit } from "@/types";
 
@@ -94,10 +94,13 @@ export function newOrderIds(known: ReadonlySet<string> | null, current: readonly
   return current.filter((id) => !known.has(id));
 }
 
-/** Igual que describeItemSplit, pero para el relleno (guardado por nombre): «4 de puerco y 2 de res». */
+/**
+ * Igual que describeItemSplit, pero para el relleno por tipo (guardado por nombre): «3 dumplings de puerco y 3 gyozas de res»,
+ * y con varias unidades el total por hacer.
+ */
 export function describeItemFillings(fillings: Record<string, number>, quantity: number): { each: string; total: string | null } {
   return {
-    each: describeNamedFillings(fillings),
-    total: quantity > 1 ? describeNamedFillings(scaleSplit(fillings, quantity)) : null,
+    each: describeStoredMix(fillings),
+    total: quantity > 1 ? describeStoredMix(scaleSplit(fillings, quantity)) : null,
   };
 }

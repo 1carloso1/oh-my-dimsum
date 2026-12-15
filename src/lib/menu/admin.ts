@@ -329,6 +329,35 @@ export async function removeItem(db: MenuDb, id: string): Promise<AdminResult> {
   return data && data.length > 0 ? { ok: true } : missing;
 }
 
+/**
+ * Borra una categoría con todos sus productos. Los pedidos ya hechos no cambian (guardan su propio nombre y precio).
+ * Se borran primero los productos y luego la categoría: si algo falla a la mitad, se puede volver a intentar.
+ */
+export async function removeCategory(db: MenuDb, id: string): Promise<AdminResult> {
+  if (!isId(id)) return missing;
+  const items = await db.from("menu_items").delete().eq("category_id", id).select("id");
+  if (items.error) return fail(items.error);
+  const { data, error } = await db.from("menu_categories").delete().eq("id", id).select("id");
+  if (error) return fail(error);
+  return data && data.length > 0 ? { ok: true } : missing;
+}
+
+/** Borra una pestaña con sus categorías y productos (mismas reglas que removeCategory). */
+export async function removeSheet(db: MenuDb, id: string): Promise<AdminResult> {
+  if (!isId(id)) return missing;
+  const found = await db.from("menu_categories").select("id").eq("sheet_id", id);
+  if (found.error) return fail(found.error);
+  for (const row of (found.data ?? []) as unknown as { id: string }[]) {
+    const items = await db.from("menu_items").delete().eq("category_id", row.id).select("id");
+    if (items.error) return fail(items.error);
+  }
+  const cats = await db.from("menu_categories").delete().eq("sheet_id", id).select("id");
+  if (cats.error) return fail(cats.error);
+  const { data, error } = await db.from("menu_sheets").delete().eq("id", id).select("id");
+  if (error) return fail(error);
+  return data && data.length > 0 ? { ok: true } : missing;
+}
+
 // ───────── Rellenos ─────────
 
 const fillingsMissing: AdminResult = {

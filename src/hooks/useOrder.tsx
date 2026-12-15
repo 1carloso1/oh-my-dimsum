@@ -5,7 +5,7 @@ import type { MenuItem, OrderDetails, OrderLine, PieceSplit } from "@/types";
 import { useMenu } from "@/hooks/useMenu";
 import { emptyDetails } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
-import { asksFilling, fillingTypes } from "@/lib/fillings";
+import { asksFilling, isValidMix, normalizeMix, parseMixKey } from "@/lib/fillings";
 import {
   LAST_ORDER_KEY,
   ORDER_KEY,
@@ -29,7 +29,7 @@ interface OrderContextValue {
   quantityOf: (itemId: string) => number;
   /**
    * Agrega una unidad. Los productos con `pieces` requieren un reparto válido (suma = piezas) y, si hay 2 o más
-   * rellenos visibles, un reparto de rellenos válido; si no lo son, no se agrega nada.
+   * rellenos visibles, el relleno de cada tipo («dumpling|puerco»: 3…) coherente con ese reparto; si no, no se agrega nada.
    * Mismo producto con mismo reparto y relleno = misma línea.
    */
   add: (item: MenuItem, split?: PieceSplit, fillings?: PieceSplit) => void;
@@ -92,9 +92,8 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
     const clean = item.pieces !== undefined && split ? normalizeSplit(split) : undefined;
     let cleanFillings: PieceSplit | undefined;
     if (asksFilling(item, menuFillingsRef.current)) {
-      const types = fillingTypes(menuFillingsRef.current);
-      if (!isValidSplit(fillings, item.pieces!, types)) return;
-      cleanFillings = normalizeSplit(fillings!, types);
+      if (!isValidMix(fillings, clean, menuFillingsRef.current.map((f) => f.id))) return;
+      cleanFillings = normalizeMix(fillings!);
     }
     const key = lineKey(item.id, clean, undefined, cleanFillings);
     setByKey((prev) => ({
@@ -180,7 +179,9 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
     const lines = Object.values(byKey);
     const soldOutFillings = new Map(menuFillings.filter((f) => f.soldOut).map((f) => [f.id, f.name]));
     const soldOutFillingNames = (line: OrderLine) =>
-      Object.keys(line.fillings ?? {}).flatMap((id) => (soldOutFillings.has(id) ? [soldOutFillings.get(id)!] : []));
+      [...new Set(Object.keys(line.fillings ?? {}).map((key) => parseMixKey(key)?.filling ?? ""))].flatMap((id) =>
+        soldOutFillings.has(id) ? [soldOutFillings.get(id)!] : [],
+      );
     return {
       lines,
       totalItems: lines.reduce((sum, l) => sum + l.quantity, 0),

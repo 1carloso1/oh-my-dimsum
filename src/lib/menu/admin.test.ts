@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addFilling, modeOf, moveRow, parseCategoryInput, parseFillingInput, parseItemInput, parseSheetInput, planMove, removeFilling, saveFilling, setStatus, slugify, statusPatch, uniqueId, type MenuDb } from "./admin";
+import { addFilling, modeOf, moveRow, parseCategoryInput, parseFillingInput, parseItemInput, parseSheetInput, planMove, removeCategory, removeFilling, removeSheet, saveFilling, setStatus, slugify, statusPatch, uniqueId, type MenuDb } from "./admin";
 
 describe("parseItemInput", () => {
   it("limpia y acepta un producto válido", () => {
@@ -173,5 +173,86 @@ describe("rellenos: operaciones", () => {
     const db = memoryDb([], { code: "42P01", message: 'relation "public.menu_fillings" does not exist' });
     const r = await addFilling(db, { name: "Pollo" });
     expect(!r.ok && r.error).toContain("20261215120000_rellenos.sql");
+  });
+});
+
+// Base en memoria con varias tablas: select/delete filtrados por una columna.
+type Tables = Record<string, Record<string, unknown>[]>;
+function tablesDb(tables: Tables, failOn?: string): MenuDb & { tables: Tables } {
+  const db = {
+    tables,
+    from: (name: string) => {
+      const query = (kind: "select" | "delete") => {
+        let col = "";
+        let val: unknown;
+        const q = {
+          eq: (c: string, v: unknown) => ((col = c), (val = v), q),
+          select: () => q,
+          then: (ok: (r: unknown) => unknown) => {
+            if (failOn === name + ":" + kind) {
+              return Promise.resolve({ data: null, error: { message: "boom" } }).then(ok);
+            }
+            const hit = db.tables[name].filter((r) => r[col] === val);
+            if (kind === "delete") db.tables[name] = db.tables[name].filter((r) => r[col] !== val);
+            return Promise.resolve({ data: hit.map((r) => ({ id: r.id })), error: null }).then(ok);
+          },
+        };
+        return q;
+      };
+      return { select: () => query("select"), delete: () => query("delete") };
+    },
+  };
+  return db as never;
+}
+const menuTables = (): Tables => ({
+  menu_sheets: [{ id: "platos" }, { id: "extras" }],
+  menu_categories: [
+    { id: "gyozas", sheet_id: "platos" },
+    { id: "rollos", sheet_id: "platos" },
+    { id: "salsas", sheet_id: "extras" },
+  ],
+  menu_items: [
+    { id: "g1", category_id: "gyozas" },
+    { id: "g2", category_id: "gyozas" },
+    { id: "r1", category_id: "rollos" },
+    { id: "s1", category_id: "salsas" },
+  ],
+});
+
+describe("borrar categorías y pestañas", () => {
+  it("borrar una categoría se lleva sus productos y nada más", async () => {
+    const db = tablesDb(menuTables());
+    expect(await removeCategory(db, "gyozas")).toEqual({ ok: true });
+    expect(db.tables.menu_categories.map((c) => c.id)).toEqual(["rollos", "salsas"]);
+    expect(db.tables.menu_items.map((i) => i.id)).toEqual(["r1", "s1"]);
+  });
+  it("borrar una categoría que ya no existe avisa; un id inválido también", async () => {
+    const db = tablesDb(menuTables());
+    expect(await removeCategory(db, "nada")).toMatchObject({ ok: false });
+    expect(await removeCategory(db, "Mal Id")).toMatchObject({ ok: false });
+    expect(db.tables.menu_items).toHaveLength(4);
+  });
+  it("borrar una pestaña se lleva sus categorías y todos sus productos, sin tocar las demás", async () => {
+    const db = tablesDb(menuTables());
+    expect(await removeSheet(db, "platos")).toEqual({ ok: true });
+    expect(db.tables.menu_sheets.map((x) => x.id)).toEqual(["extras"]);
+    expect(db.tables.menu_categories.map((c) => c.id)).toEqual(["salsas"]);
+    expect(db.tables.menu_items.map((i) => i.id)).toEqual(["s1"]);
+  });
+  it("una pestaña vacía también se borra", async () => {
+    const t = menuTables();
+    t.menu_sheets.push({ id: "vacia" });
+    const db = tablesDb(t);
+    expect(await removeSheet(db, "vacia")).toEqual({ ok: true });
+    expect(db.tables.menu_sheets.map((x) => x.id)).toEqual(["platos", "extras"]);
+  });
+  it("si algo falla a la mitad no borra la categoría ni la pestaña (se puede reintentar)", async () => {
+    const a = tablesDb(menuTables(), "menu_items:delete");
+    expect(await removeCategory(a, "gyozas")).toMatchObject({ ok: false });
+    expect(a.tables.menu_categories).toHaveLength(3);
+    const b = tablesDb(menuTables(), "menu_items:delete");
+    expect(await removeSheet(b, "platos")).toMatchObject({ ok: false });
+    expect(b.tables.menu_sheets).toHaveLength(2);
+    expect(await removeSheet(tablesDb(menuTables()), "no-existe")).toMatchObject({ ok: false });
   });
 });

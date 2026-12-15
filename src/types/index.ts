@@ -142,7 +142,10 @@ export interface OrderLine {
   quantity: number;
   /** Reparto de piezas elegido (solo productos con `pieces`). */
   split?: PieceSplit;
-  /** Reparto por relleno, con los ids de los rellenos (solo si hay 2 o más rellenos visibles), ej. { puerco: 4, res: 2 }. */
+  /**
+   * Relleno POR TIPO de pieza (solo si hay 2 o más rellenos visibles): llaves «tipo|id del relleno»,
+   * ej. { "dumpling|puerco": 3, "gyoza|res": 3 }. Siempre suma lo mismo que `split` en cada tipo.
+   */
   fillings?: PieceSplit;
 }
 

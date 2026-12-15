@@ -18,6 +18,8 @@ const actions = {
   saveMenuFilling: vi.fn(),
   addMenuFilling: vi.fn(),
   deleteMenuFilling: vi.fn(),
+  deleteMenuCategory: vi.fn(),
+  deleteMenuSheet: vi.fn(),
 };
 vi.mock("./actions", () => ({
   setMenuStatus: (...a: unknown[]) => actions.setMenuStatus(...a),
@@ -32,6 +34,8 @@ vi.mock("./actions", () => ({
   saveMenuFilling: (...a: unknown[]) => actions.saveMenuFilling(...a),
   addMenuFilling: (...a: unknown[]) => actions.addMenuFilling(...a),
   deleteMenuFilling: (...a: unknown[]) => actions.deleteMenuFilling(...a),
+  deleteMenuCategory: (...a: unknown[]) => actions.deleteMenuCategory(...a),
+  deleteMenuSheet: (...a: unknown[]) => actions.deleteMenuSheet(...a),
 }));
 
 import { MenuEditor } from "./MenuEditor";
@@ -226,6 +230,53 @@ describe("MenuEditor: rellenos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Borrar relleno" }));
     fireEvent.click(screen.getByRole("button", { name: "Sí, borrar" }));
     await waitFor(() => expect(actions.deleteMenuFilling).toHaveBeenCalledWith("res"));
+  });
+
+  /** Abre el panel de edición de una categoría o pestaña y devuelve su sección. */
+  const openEdit = (region: RegExp | string, toggle: RegExp) => {
+    const section = screen.getByRole("region", { name: region });
+    fireEvent.click(within(section).getByRole("button", { name: toggle }));
+    return section;
+  };
+
+  it("borrar una categoría dice cuántos productos se van con ella y pide confirmar", async () => {
+    const r = rows();
+    const extras = r.categories.find((c) => c.id === "extras")!;
+    const n = r.items.filter((i) => i.category_id === "extras").length;
+    render(<MenuEditor rows={r} today={TODAY} />);
+    const section = openEdit(extras.title, /Editar categoría/);
+    fireEvent.click(within(section).getByRole("button", { name: "Borrar categoría" }));
+    expect(within(section).getByText(new RegExp(`y ${n} productos?`))).toBeTruthy();
+    expect(actions.deleteMenuCategory).not.toHaveBeenCalled();
+    fireEvent.click(within(section).getByRole("button", { name: "No" }));
+    expect(within(section).queryByRole("button", { name: "Sí, borrar" })).toBeNull();
+    fireEvent.click(within(section).getByRole("button", { name: "Borrar categoría" }));
+    fireEvent.click(within(section).getByRole("button", { name: "Sí, borrar" }));
+    await waitFor(() => expect(actions.deleteMenuCategory).toHaveBeenCalledWith("extras"));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("borrar una pestaña dice cuántas categorías y productos se van con ella", async () => {
+    const r = rows();
+    const sheet = r.sheets.find((x) => x.id === "extras")!;
+    const cats = r.categories.filter((c) => c.sheet_id === sheet.id);
+    const items = r.items.filter((i) => cats.some((c) => c.id === i.category_id));
+    render(<MenuEditor rows={r} today={TODAY} />);
+    const section = openEdit(new RegExp(`^${sheet.label}.*pestaña del menú`), /Editar pestaña/);
+    fireEvent.click(within(section).getByRole("button", { name: "Borrar pestaña" }));
+    expect(within(section).getByText(new RegExp(`${cats.length} categorías? y ${items.length} productos?`))).toBeTruthy();
+    fireEvent.click(within(section).getByRole("button", { name: "Sí, borrar" }));
+    await waitFor(() => expect(actions.deleteMenuSheet).toHaveBeenCalledWith("extras"));
+  });
+
+  it("si no se pudo borrar, muestra el error y no se refresca", async () => {
+    actions.deleteMenuSheet.mockResolvedValue({ ok: false, error: "No se pudo borrar la pestaña." });
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    const section = openEdit(/^Extras.*pestaña del menú/, /Editar pestaña/);
+    fireEvent.click(within(section).getByRole("button", { name: "Borrar pestaña" }));
+    fireEvent.click(within(section).getByRole("button", { name: "Sí, borrar" }));
+    expect(await within(section).findByText("No se pudo borrar la pestaña.")).toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("sin la tabla de rellenos (SQL sin correr) lo dice y no rompe el resto del editor", () => {

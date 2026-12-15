@@ -1,6 +1,6 @@
 import type { MenuItem, OrderDetails, OrderLine, PieceSplit } from "@/types";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
-import { asksFilling, fillingTypes } from "@/lib/fillings";
+import { asksFilling, isValidMix, normalizeMix } from "@/lib/fillings";
 import type { LiveFilling } from "@/lib/menu/types";
 import { sanitizeDetails } from "@/lib/orderDetails";
 
@@ -65,7 +65,6 @@ export function parseStored(raw: string | null): StoredOrder | null {
  * si ya no se pregunta el relleno, el que traía se ignora.
  */
 export function restoreLines(stored: StoredLine[], menuItems: MenuItem[], menuFillings: LiveFilling[] = []): OrderLine[] {
-  const fTypes = fillingTypes(menuFillings);
   const byKey = new Map<string, OrderLine>();
   for (const s of stored) {
     const item = menuItems.find((m) => m.id === s.id);
@@ -79,8 +78,8 @@ export function restoreLines(stored: StoredLine[], menuItems: MenuItem[], menuFi
     }
     let fillings: PieceSplit | undefined;
     if (asksFilling(item, menuFillings)) {
-      if (!isValidSplit(s.fillings, item.pieces!, fTypes)) continue;
-      fillings = normalizeSplit(s.fillings!, fTypes);
+      if (!isValidMix(s.fillings, split, menuFillings.map((f) => f.id))) continue;
+      fillings = normalizeMix(s.fillings!);
     }
     const key = lineKey(item.id, split, undefined, fillings);
     const prev = byKey.get(key);
