@@ -39,10 +39,30 @@ export interface ItemRow {
   sold_out_until: string | null;
 }
 
+/** Relleno de gyozas y dumplings (tabla menu_fillings). */
+export interface FillingRow {
+  id: string;
+  name: string;
+  description: string;
+  position: number;
+  status: MenuStatus;
+  sold_out_until: string | null;
+}
+
 export interface MenuRows {
   sheets: SheetRow[];
   categories: CategoryRow[];
   items: ItemRow[];
+  /** Sin esto (la tabla de rellenos todavía no existe) se usan los rellenos de respaldo de lib/data/fillings.ts. */
+  fillings?: FillingRow[];
+}
+
+/** Un relleno que se puede ver hoy. `soldOut`: se ve pero no se puede elegir. */
+export interface LiveFilling {
+  id: string;
+  name: string;
+  description: string;
+  soldOut: boolean;
 }
 
 /** Hoja ya armada para mostrar (sin fotos: esas siguen en lib/data/menuSheets.ts y se unen por id). */
@@ -63,4 +83,6 @@ export interface LiveMenu {
   categories: MenuCategory[];
   /** Ids de productos que se ven pero no se pueden pedir (agotados, o en una categoría u hoja agotada). */
   soldOutIds: string[];
+  /** Rellenos visibles, en orden. Con menos de dos no se pregunta el relleno en los pedidos. */
+  fillings: LiveFilling[];
 }

@@ -17,6 +17,7 @@ import {
   summarizeProduction,
   type OrderRow,
   sourceLabel,
+  withFillingsFallback,
 } from "./orders";
 
 const order = (over: Partial<OrderRow> = {}): OrderRow => ({
@@ -227,5 +228,51 @@ describe("pestañas y textos", () => {
     expect(paymentLabel({ paymentMethod: "efectivo", paymentStatus: "pendiente" })).toBe("Efectivo");
     expect(paymentLabel({ paymentMethod: "transferencia", paymentStatus: "pendiente" })).toContain("por confirmar");
     expect(paymentLabel({ paymentMethod: "transferencia", paymentStatus: "confirmado" })).toContain("confirmada");
+  });
+});
+
+describe("relleno en los pedidos", () => {
+  const raw = (fillings: unknown) => [
+    {
+      id: "a", number: 1, order_date: "2026-12-03", source: "web", status: "nueva", payment_method: "efectivo",
+      payment_status: "pendiente", total: 250, customer_name: "Ana", note: null, delivery_day: "2026-12-05",
+      delivery_point: "x", delivery_is_other: false, created_at: "2026-12-03T10:00:00Z",
+      order_items: [{ item_id: "gd-6", name_snapshot: "Plato de 6 piezas", price_snapshot: 125, quantity: 2, split: { gyoza: 6 }, fillings }],
+    },
+  ];
+  it("lee el relleno guardado por nombre; sin relleno (o algo raro) queda en null", () => {
+    expect(parseOrderRows(raw({ Puerco: 4, Res: 2 }))[0].items[0].fillings).toEqual({ Puerco: 4, Res: 2 });
+    expect(parseOrderRows(raw(null))[0].items[0].fillings).toBeNull();
+    expect(parseOrderRows(raw([1]))[0].items[0].fillings).toBeNull();
+  });
+  it("lo que hay que preparar incluye las piezas por relleno (multiplicadas por la cantidad)", () => {
+    const o = order({
+      items: [
+        { itemId: "gd-6", name: "Plato", price: 125, quantity: 2, split: { gyoza: 6 }, fillings: { Puerco: 4, Res: 2 } },
+        { itemId: "gd-8", name: "Plato 8", price: 175, quantity: 1, split: { dumpling: 8 }, fillings: { Puerco: 8 } },
+        { itemId: "gd-6", name: "Plato", price: 125, quantity: 1, split: { gyoza: 6 }, fillings: null },
+      ],
+    });
+    expect(summarizeProduction([o]).fillings).toEqual([
+      { name: "Puerco", count: 16 },
+      { name: "Res", count: 4 },
+    ]);
+    expect(summarizeProduction([{ ...o, status: "cancelada" }]).fillings).toEqual([]);
+  });
+  it("si falta la columna de rellenos (SQL sin correr) reintenta la consulta sin ella", async () => {
+    const calls: string[] = [];
+    const result = await withFillingsFallback(async (select) => {
+      calls.push(select);
+      return select.includes("fillings") ? { data: null, error: { message: "column order_items_1.fillings does not exist" } } : { data: [1], error: null };
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).not.toContain("fillings");
+    expect(result.data).toEqual([1]);
+  });
+  it("otros errores no se reintentan", async () => {
+    let n = 0;
+    const result = await withFillingsFallback(async () => (n++, { data: null, error: { message: "boom" } }));
+    expect(n).toBe(1);
+    expect(result.error?.message).toBe("boom");
   });
 });

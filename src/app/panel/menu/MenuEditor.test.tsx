@@ -15,6 +15,9 @@ const actions = {
   addMenuCategory: vi.fn(),
   addMenuSheet: vi.fn(),
   deleteMenuItem: vi.fn(),
+  saveMenuFilling: vi.fn(),
+  addMenuFilling: vi.fn(),
+  deleteMenuFilling: vi.fn(),
 };
 vi.mock("./actions", () => ({
   setMenuStatus: (...a: unknown[]) => actions.setMenuStatus(...a),
@@ -26,6 +29,9 @@ vi.mock("./actions", () => ({
   addMenuCategory: (...a: unknown[]) => actions.addMenuCategory(...a),
   addMenuSheet: (...a: unknown[]) => actions.addMenuSheet(...a),
   deleteMenuItem: (...a: unknown[]) => actions.deleteMenuItem(...a),
+  saveMenuFilling: (...a: unknown[]) => actions.saveMenuFilling(...a),
+  addMenuFilling: (...a: unknown[]) => actions.addMenuFilling(...a),
+  deleteMenuFilling: (...a: unknown[]) => actions.deleteMenuFilling(...a),
 }));
 
 import { MenuEditor } from "./MenuEditor";
@@ -179,5 +185,54 @@ describe("MenuEditor", () => {
     fireEvent.change(screen.getByLabelText("Nombre de la pestaña"), { target: { value: "Postres" } });
     fireEvent.click(screen.getByRole("button", { name: "Agregar pestaña" }));
     await waitFor(() => expect(actions.addMenuSheet).toHaveBeenCalledWith({ label: "Postres" }));
+  });
+});
+
+describe("MenuEditor: rellenos", () => {
+  it("lista los rellenos con su estado (la res empieza oculta) y avisa que con uno solo no se pregunta", () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    const section = screen.getByRole("region", { name: /Rellenos/ });
+    expect((within(section).getByLabelText("Estado de el relleno Puerco") as HTMLSelectElement).value).toBe("disponible");
+    expect((within(section).getByLabelText("Estado de el relleno Res") as HTMLSelectElement).value).toBe("oculto");
+    expect(within(section).getByText(/Solo hay un relleno visible/)).toBeTruthy();
+  });
+
+  it("activar la res cambia el estado y, ya visible, el aviso dice que se pedirá el relleno", async () => {
+    const r = rows();
+    r.fillings!.find((f) => f.id === "res")!.status = "disponible";
+    render(<MenuEditor rows={r} today={TODAY} />);
+    expect(screen.getByText(/cada plato y paquete le pide elegir el relleno/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Estado de el relleno Res"), { target: { value: "hoy" } });
+    await waitFor(() => expect(actions.setMenuStatus).toHaveBeenCalledWith("filling", "res", "hoy"));
+  });
+
+  it("agrega un relleno nuevo", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Agregar relleno" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Pollo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar relleno" }));
+    await waitFor(() => expect(actions.addMenuFilling).toHaveBeenCalledWith({ name: "Pollo", description: "" }));
+  });
+
+  it("edita y borra (con confirmación) un relleno", async () => {
+    render(<MenuEditor rows={rows()} today={TODAY} />);
+    const section = screen.getByRole("region", { name: /Rellenos/ });
+    fireEvent.click(within(section).getByRole("button", { name: /Editar el relleno Res/ }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Res de rancho" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar relleno" }));
+    await waitFor(() => expect(actions.saveMenuFilling).toHaveBeenCalledWith("res", expect.objectContaining({ name: "Res de rancho" })));
+    // al guardar, el formulario se cierra y el botón vuelve a decir «Editar»
+    fireEvent.click(await within(section).findByRole("button", { name: /Editar el relleno Res/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar relleno" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, borrar" }));
+    await waitFor(() => expect(actions.deleteMenuFilling).toHaveBeenCalledWith("res"));
+  });
+
+  it("sin la tabla de rellenos (SQL sin correr) lo dice y no rompe el resto del editor", () => {
+    const r = rows();
+    delete r.fillings;
+    render(<MenuEditor rows={r} today={TODAY} />);
+    expect(screen.getByRole("alert").textContent).toContain("20261215120000_rellenos.sql");
+    expect(screen.getByRole("heading", { level: 2, name: /^Platos/ })).toBeTruthy();
   });
 });

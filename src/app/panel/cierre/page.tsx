@@ -8,7 +8,7 @@ import { neighborDays, parseDay, summarizeClosing } from "@/lib/cierre/summary";
 import { site } from "@/lib/data/site";
 import { zonaHoraria } from "@/lib/data/schedule";
 import { nowInZone } from "@/lib/deliveryDates";
-import { formatDay, ordersSelect, parseOrderRows, statusLabels } from "@/lib/panel/orders";
+import { formatDay, withFillingsFallback, parseOrderRows, statusLabels } from "@/lib/panel/orders";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
 import { formatMXN } from "@/lib/utils";
 
@@ -37,12 +37,14 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   // (vendido o entregado ese día) y summarizeClosing se queda con lo que cuenta para el cierre.
   const supabase = await createClient();
   const [{ data, error }, staffCheck] = await Promise.all([
-    supabase
-      .from("orders")
-      .select(ordersSelect)
-      .or(`order_date.eq.${day},delivery_day.eq.${day}`)
-      .order("created_at", { ascending: true })
-      .limit(MAX_ORDERS),
+    withFillingsFallback((select) =>
+      supabase
+        .from("orders")
+        .select(select)
+        .or(`order_date.eq.${day},delivery_day.eq.${day}`)
+        .order("created_at", { ascending: true })
+        .limit(MAX_ORDERS),
+    ),
     supabase.rpc("is_staff"),
   ]);
   const closing = summarizeClosing(parseOrderRows(data), day);
@@ -195,6 +197,12 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 <li key={p.id} className={rowCls}>
                   <span>{p.label}</span>
                   <span className="font-display text-xl font-bold">{p.count}</span>
+                </li>
+              ))}
+              {closing.production.fillings.map((f) => (
+                <li key={`relleno-${f.name}`} className={rowCls}>
+                  <span>Relleno de {f.name.toLowerCase()}</span>
+                  <span className="font-display text-xl font-bold">{f.count}</span>
                 </li>
               ))}
               {closing.production.others.map((o) => (

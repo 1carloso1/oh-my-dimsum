@@ -292,3 +292,62 @@ describe("useOrder con el menú de la base", () => {
     expect(result.current.soldOutLines).toEqual([]);
   });
 });
+
+describe("useOrder con rellenos", () => {
+  const menuWith = (res: "disponible" | "agotado" | "oculto") => {
+    const r = structuredClone(codeMenuRows());
+    r.fillings!.find((f) => f.id === "res")!.status = res;
+    return buildLiveMenu(r, "2026-12-15");
+  };
+  const setupWith = (res: "disponible" | "agotado" | "oculto") => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MenuProvider menu={menuWith(res)}>
+        <OrderProvider>{children}</OrderProvider>
+      </MenuProvider>
+    );
+    return renderHook(() => useOrder(), { wrapper });
+  };
+
+  it("con dos rellenos visibles no agrega un plato sin relleno (o con un relleno que no suma)", () => {
+    const { result } = setupWith("disponible");
+    act(() => {
+      result.current.add(plato, mitad);
+      result.current.add(plato, mitad, { puerco: 5 });
+      result.current.add(plato, mitad, { pollo: 6 });
+    });
+    expect(result.current.lines).toEqual([]);
+  });
+
+  it("agrega con relleno; mismo reparto con otro relleno es otra línea; los productos sin piezas no piden relleno", () => {
+    const { result } = setupWith("disponible");
+    act(() => {
+      result.current.add(plato, mitad, { puerco: 4, res: 2 });
+      result.current.add(plato, mitad, { res: 2, puerco: 4 });
+      result.current.add(plato, mitad, { puerco: 6 });
+      result.current.add(rollo);
+    });
+    expect(result.current.lines.map((l) => [l.key, l.quantity])).toEqual([
+      ["gd-6|dumpling:3,gyoza:3|r:puerco:4,res:2", 2],
+      ["gd-6|dumpling:3,gyoza:3|r:puerco:6", 1],
+      ["rp-3", 1],
+    ]);
+  });
+
+  it("un relleno que se agota después marca la línea como agotada (hay que quitarla para enviar)", () => {
+    const { result, rerender } = setupWith("disponible");
+    act(() => result.current.add(plato, mitad, { puerco: 3, res: 3 }));
+    expect(result.current.soldOutLines).toEqual([]);
+    // Se recarga con la res agotada: el pedido guardado se vuelve a leer
+    const again = setupWith("agotado");
+    void rerender;
+    expect(again.result.current.soldOutLines.map((l) => l.key)).toEqual(["gd-6|dumpling:3,gyoza:3|r:puerco:3,res:3"]);
+    expect(again.result.current.soldOutFillingNames(again.result.current.lines[0])).toEqual(["Res"]);
+  });
+
+  it("con un solo relleno visible todo funciona como antes (sin relleno)", () => {
+    const { result } = setupWith("oculto");
+    act(() => result.current.add(plato, mitad));
+    expect(result.current.lines[0].fillings).toBeUndefined();
+    expect(result.current.lines[0].key).toBe("gd-6|dumpling:3,gyoza:3");
+  });
+});

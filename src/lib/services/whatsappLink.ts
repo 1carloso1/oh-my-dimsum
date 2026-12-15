@@ -1,6 +1,8 @@
 import type { OrderLine } from "@/types";
 import { formatMXN } from "@/lib/utils";
 import { describeSplit } from "@/lib/orderLines";
+import { describeLinePieces } from "@/lib/fillings";
+import type { LiveFilling } from "@/lib/menu/types";
 import type { OrderMessageInfo } from "@/lib/orderDetails";
 import { site } from "../data/site";
 
@@ -24,10 +26,12 @@ export function buildWhatsAppLink(message = "¡Hola! Quiero hacer un pedido"): s
  * Mensaje del pedido. Con `info` (nombre, entrega, punto, pago) sale ordenado por secciones;
  * sin `info` solo lleva los productos y el total. Con `folio` (pedido ya registrado) el mensaje lo incluye.
  */
-export function buildOrderMessage(lines: OrderLine[], total: number, info?: OrderMessageInfo, folio?: number): string {
+export function buildOrderMessage(lines: OrderLine[], total: number, info?: OrderMessageInfo, folio?: number, fillings: LiveFilling[] = []): string {
   const detail = lines
-    .map(({ item, quantity, split }) => {
-      const pieces = split ? ` (${describeSplit(split)})` : "";
+    .map((line) => {
+      const { item, quantity } = line;
+      const text = describeLinePieces(line, fillings, describeSplit);
+      const pieces = text ? ` (${text})` : "";
       return `• ${quantity} × ${item.name}${pieces} — ${formatMXN(item.price * quantity)}`;
     })
     .join("\n");

@@ -1,4 +1,5 @@
 import type { MenuItem } from "@/types";
+import type { LiveFilling } from "@/lib/menu/types";
 import { LOCAL_POINT_ID, zonaHoraria } from "@/lib/data/schedule";
 import { nowInZone } from "@/lib/deliveryDates";
 import type { LocalSaleDay } from "@/lib/localSale";
@@ -41,10 +42,11 @@ export function buildWhatsappOrder(
   now: Date = new Date(),
   localSale: LocalSaleDay | null = null,
   items?: MenuItem[],
+  fillings?: LiveFilling[],
 ): WhatsappBuild {
   const parsed = parseOrderRequest(raw);
   if (!parsed.ok) return parsed;
-  const built = buildServerOrder(parsed.value, now, items, localSale);
+  const built = buildServerOrder(parsed.value, now, items, localSale, fillings);
   if (!built.ok) return built;
   return { ok: true, total: built.total, info: built.info, args: { ...built.args, p_source: "whatsapp" } };
 }

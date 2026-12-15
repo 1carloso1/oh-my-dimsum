@@ -1,6 +1,7 @@
 import { menu } from "@/lib/data/menu";
 import { menuSheets } from "@/lib/data/menuSheets";
 import { buildLiveMenu } from "./build";
+import { codeFillingRows } from "./fillingRows";
 import type { LiveMenu, MenuRows } from "./types";
 
 /**
@@ -48,6 +49,7 @@ export function codeMenuRows(): MenuRows {
         sold_out_until: null,
       })),
     ),
+    fillings: codeFillingRows(),
   };
 }
 

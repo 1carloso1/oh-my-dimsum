@@ -3,13 +3,13 @@ import { menuTones, type MenuStatus } from "./types";
 
 // ───────── Qué se puede hacer desde el panel ─────────
 
-export type MenuKind = "sheet" | "category" | "item";
+export type MenuKind = "sheet" | "category" | "item" | "filling";
 export type StatusMode = "disponible" | "hoy" | "agotado" | "oculto";
 export type AdminResult = { ok: true; id?: string } | { ok: false; error: string };
 
-const tableOf: Record<MenuKind, string> = { sheet: "menu_sheets", category: "menu_categories", item: "menu_items" };
+const tableOf: Record<MenuKind, string> = { sheet: "menu_sheets", category: "menu_categories", item: "menu_items", filling: "menu_fillings" };
 /** Columna que dice a qué pertenece cada cosa (las hojas no pertenecen a nada). */
-const parentOf: Record<MenuKind, string | null> = { sheet: null, category: "sheet_id", item: "category_id" };
+const parentOf: Record<MenuKind, string | null> = { sheet: null, category: "sheet_id", item: "category_id", filling: null };
 const idRe = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export const toneLabels: Record<MenuTone, string> = {
@@ -46,6 +46,10 @@ export interface CategoryInput {
 }
 export interface SheetInput {
   label: string;
+}
+export interface FillingInput {
+  name: string;
+  description: string;
 }
 
 /** Lo que llega del navegador nunca se acepta tal cual: se revisa y se limpia aquí (y la base vuelve a revisarlo). */
@@ -93,8 +97,18 @@ export function parseSheetInput(raw: unknown): Parsed<{ value: SheetInput }> {
   return { ok: true, value: { label } };
 }
 
+export function parseFillingInput(raw: unknown): Parsed<{ value: FillingInput }> {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const name = clean(r.name);
+  if (!name) return { ok: false, error: "Escribe el nombre del relleno (por ejemplo: Res)." };
+  if (name.length > 40) return { ok: false, error: "El nombre es muy largo (máximo 40 letras)." };
+  const description = clean(r.description);
+  if (description.length > 200) return { ok: false, error: "La descripción es muy larga (máximo 200 letras)." };
+  return { ok: true, value: { name, description } };
+}
+
 export function isKind(v: unknown): v is MenuKind {
-  return v === "sheet" || v === "category" || v === "item";
+  return v === "sheet" || v === "category" || v === "item" || v === "filling";
 }
 export const isId = (v: unknown): v is string => typeof v === "string" && idRe.test(v);
 
@@ -312,5 +326,57 @@ export async function removeItem(db: MenuDb, id: string): Promise<AdminResult> {
   if (!isId(id)) return missing;
   const { data, error } = await db.from("menu_items").delete().eq("id", id).select("id");
   if (error) return fail(error);
+  return data && data.length > 0 ? { ok: true } : missing;
+}
+
+// ───────── Rellenos ─────────
+
+const fillingsMissing: AdminResult = {
+  ok: false,
+  error: "Faltan las tablas de rellenos: corre en Supabase el archivo supabase/migrations/20261215120000_rellenos.sql.",
+};
+const isMissingTableError = (e: DbError) => e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache/i.test(e.message);
+const failFilling = (error: DbError): AdminResult => (isMissingTableError(error) ? fillingsMissing : fail(error));
+
+/** El relleno se guarda en cada pedido por su nombre: dos con el mismo nombre se confundirían en cocina. */
+async function nameTaken(db: MenuDb, name: string, exceptId: string | null): Promise<boolean | AdminResult> {
+  const { data, error } = await db.from("menu_fillings").select("id, name");
+  if (error) return failFilling(error);
+  const rows = (data ?? []) as unknown as { id: string; name: string }[];
+  return rows.some((r) => r.id !== exceptId && r.name.trim().toLowerCase() === name.toLowerCase());
+}
+
+const duplicated: AdminResult = { ok: false, error: "Ya hay un relleno con ese nombre. Usa otro para no confundirlos en cocina." };
+
+export async function saveFilling(db: MenuDb, id: string, raw: unknown): Promise<AdminResult> {
+  const input = parseFillingInput(raw);
+  if (!input.ok) return input;
+  if (!isId(id)) return missing;
+  const taken = await nameTaken(db, input.value.name, id);
+  if (typeof taken === "object") return taken;
+  if (taken) return duplicated;
+  const { data, error } = await db.from("menu_fillings").update({ ...input.value }).eq("id", id).select("id");
+  if (error) return failFilling(error);
+  return data && data.length > 0 ? { ok: true } : missing;
+}
+
+export async function addFilling(db: MenuDb, raw: unknown): Promise<AdminResult> {
+  const input = parseFillingInput(raw);
+  if (!input.ok) return input;
+  const taken = await nameTaken(db, input.value.name, null);
+  if (typeof taken === "object") return taken;
+  if (taken) return duplicated;
+  const slot = await slotFor(db, "filling", null);
+  if ("ok" in slot) return slot;
+  const id = uniqueId(slugify(input.value.name), slot.taken);
+  const { error } = await db.from("menu_fillings").insert({ id, position: slot.position, ...input.value });
+  return error ? failFilling(error) : { ok: true, id };
+}
+
+/** Borra un relleno. Los pedidos ya hechos no cambian (guardan el nombre del relleno). Para quitarlo un tiempo, mejor «Oculto». */
+export async function removeFilling(db: MenuDb, id: string): Promise<AdminResult> {
+  if (!isId(id)) return missing;
+  const { data, error } = await db.from("menu_fillings").delete().eq("id", id).select("id");
+  if (error) return failFilling(error);
   return data && data.length > 0 ? { ok: true } : missing;
 }

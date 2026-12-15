@@ -1,4 +1,5 @@
 import type { MenuItem } from "@/types";
+import type { LiveFilling } from "@/lib/menu/types";
 import { orderLimits } from "./limits";
 import { buildServerOrder, type CreateOrderArgs } from "./build";
 import { parseOrderRequest } from "./payload";
@@ -11,6 +12,8 @@ import type { DetailErrors } from "@/lib/orderDetails";
 export interface CreateWebOrderDeps {
   /** Productos que se pueden pedir hoy, con los precios de la base de datos. Sin esto se usa el menú del código. */
   items?: MenuItem[];
+  /** Rellenos visibles hoy. Con 2 o más, cada plato o paquete debe traer su relleno. Sin esto no se pregunta el relleno. */
+  fillings?: LiveFilling[];
   /** Llama a la función SQL create_order. Lanza si falla. */
   createOrder: (args: CreateOrderArgs) => Promise<{ number: number; date: string; total: number }>;
   /** Ids de producto agotados ahora (según el menú de la base de datos). Lanza si no se pudo consultar. */
@@ -61,7 +64,7 @@ export async function createWebOrder(rawBody: string, deps: CreateWebOrderDeps):
     }
   }
 
-  const built = buildServerOrder(parsed.value, now, deps.items, localSale);
+  const built = buildServerOrder(parsed.value, now, deps.items, localSale, deps.fillings);
   if (!built.ok) return { status: 400, body: { ok: false, code: "invalid", message: built.error, fields: built.fields } };
 
   try {

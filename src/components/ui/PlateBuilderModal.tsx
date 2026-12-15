@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { MenuItem, PieceSplit } from "@/types";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import type { MenuItem, PieceSplit, PieceType } from "@/types";
+import { useMenu } from "@/hooks/useMenu";
 import { useOrder } from "@/hooks/useOrder";
+import { asksFilling, fillingTypes } from "@/lib/fillings";
 import { halfAndHalfLabel, pieceTypes } from "@/lib/data/pieceTypes";
 import { allOf, decrementSplit, evenSplit, incrementSplit, isValidSplit, splitTotal } from "@/lib/orderLines";
 import { cn, formatMXN } from "@/lib/utils";
 import { CloseIcon, MinusIcon, PlusIcon } from "./Icons";
+import { SoldOutTag } from "./SoldOutTag";
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brand-cocoa";
 
-const sameSplit = (a: PieceSplit, b: PieceSplit | null) =>
-  b !== null && pieceTypes.every((t) => (a[t.id] ?? 0) === (b[t.id] ?? 0));
+const sameSplit = (a: PieceSplit, b: PieceSplit | null, types: PieceType[]) =>
+  b !== null && types.every((t) => (a[t.id] ?? 0) === (b[t.id] ?? 0));
 
 /**
  * Ventana para repartir las piezas de un plato o paquete entre los tipos de lib/data/pieceTypes.ts
@@ -62,20 +65,33 @@ export function PlateBuilderModal() {
 
 function BuilderBody({ item, onClose }: { item: MenuItem; onClose: () => void }) {
   const { add } = useOrder();
+  const { fillings } = useMenu();
   const pieces = item.pieces ?? 0;
-  const [split, setSplit] = useState<PieceSplit>({});
   const hintId = useId();
 
-  const total = splitTotal(split);
-  const missing = pieces - total;
-  const complete = isValidSplit(split, pieces);
-  const half = evenSplit(pieces);
+  // Relleno: solo se pregunta con 2 o más rellenos visibles. Los agotados se ven pero no se pueden elegir.
+  const askFilling = asksFilling(item, fillings);
+  const fTypes = useMemo(() => fillingTypes(fillings), [fillings]);
+  const soldOut = useMemo(() => new Set(fillings.filter((f) => f.soldOut).map((f) => f.id)), [fillings]);
+  const choosable = fTypes.filter((t) => !soldOut.has(t.id));
+
+  const [split, setSplit] = useState<PieceSplit>({});
+  // Si solo queda un relleno que se pueda elegir, ya viene elegido.
+  const [fillSplit, setFillSplit] = useState<PieceSplit>(() => (choosable.length === 1 ? allOf(choosable[0].id, pieces) : {}));
+
+  const formComplete = isValidSplit(split, pieces);
+  const fillComplete = !askFilling || isValidSplit(fillSplit, pieces, fTypes);
+  const complete = formComplete && fillComplete;
 
   const confirm = () => {
     if (!complete) return;
-    add(item, split);
+    add(item, split, askFilling ? fillSplit : undefined);
     onClose();
   };
+
+  const missingText = !formComplete
+    ? `Falta repartir gyoza/dumpling (${splitTotal(split)} de ${pieces})`
+    : `Falta elegir el relleno (${splitTotal(fillSplit)} de ${pieces})`;
 
   return (
     <>
@@ -99,71 +115,41 @@ function BuilderBody({ item, onClose }: { item: MenuItem; onClose: () => void })
       </div>
 
       <div className="px-6 py-5">
-        {/* Atajos (con 1 sola pieza no tienen sentido) */}
-        <div className={cn("flex flex-wrap gap-2", pieces <= 1 && "hidden")}>
-          {half && (
-            <Chip active={sameSplit(split, half)} onClick={() => setSplit(half)}>
-              {halfAndHalfLabel}
-            </Chip>
-          )}
-          {pieceTypes.map((t) => (
-            <Chip key={t.id} active={sameSplit(split, allOf(t.id, pieces))} onClick={() => setSplit(allOf(t.id, pieces))}>
-              Solo {t.plural}
-            </Chip>
-          ))}
-        </div>
+        <SplitSection
+          heading={askFilling ? "Gyoza o dumpling" : null}
+          types={pieceTypes}
+          choosable={pieceTypes}
+          split={split}
+          onChange={setSplit}
+          pieces={pieces}
+          noun={(t) => `de ${t.singular}`}
+          only={(t) => t.plural}
+        />
 
-        {/* Un renglón por tipo */}
-        <ul className="mt-5 divide-y-2 divide-dotted divide-brand-cocoa/15">
-          {pieceTypes.map((t) => {
-            const n = split[t.id] ?? 0;
-            return (
-              <li key={t.id} className="flex items-center justify-between gap-3 py-3">
-                <span className="font-display text-xl font-bold text-brand-cocoa">{t.label}</span>
-                <div className="flex items-center gap-1 rounded-full bg-white/80 p-0.5 ring-2 ring-brand-berry">
-                  <button
-                    type="button"
-                    onClick={() => setSplit((s) => decrementSplit(s, t.id))}
-                    disabled={n === 0}
-                    aria-label={`Quitar una pieza de ${t.singular}`}
-                    className={`grid h-10 w-10 place-items-center rounded-full text-brand-berryText transition-colors duration-150 hover:bg-brand-blush/40 disabled:opacity-35 disabled:hover:bg-transparent ${focusRing}`}
-                  >
-                    <MinusIcon className="h-5 w-5" />
-                  </button>
-                  <span className="w-8 text-center font-display text-xl font-bold text-brand-cocoa" aria-label={`${n} de ${t.plural}`}>
-                    {n}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSplit((s) => incrementSplit(s, t.id, pieces))}
-                    aria-label={`Agregar una pieza de ${t.singular}`}
-                    className={`grid h-10 w-10 place-items-center rounded-full bg-brand-berry text-white transition-colors duration-150 hover:bg-brand-berryHover ${focusRing}`}
-                  >
-                    <PlusIcon className="h-5 w-5" />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-
-        {/* Avance */}
-        <div className="mt-4">
-          <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-brand-blush/50">
-            <div
-              className="h-full rounded-full bg-brand-berry transition-[width] duration-200"
-              style={{ width: `${pieces ? (total / pieces) * 100 : 0}%` }}
+        {askFilling && (
+          <div className="mt-6 border-t-2 border-dashed border-brand-blush pt-5">
+            <SplitSection
+              heading="Relleno"
+              types={fTypes}
+              choosable={choosable}
+              soldOut={soldOut}
+              notes={Object.fromEntries(fillings.map((f) => [f.id, f.description]))}
+              split={fillSplit}
+              onChange={setFillSplit}
+              pieces={pieces}
+              noun={(t) => `de relleno ${t.label.toLowerCase()}`}
+              only={(t) => t.label.toLowerCase()}
             />
           </div>
-          <p id={hintId} aria-live="polite" className="mt-2 text-base font-semibold text-brand-cocoa">
-            {complete
-              ? `Listo: ${total} de ${pieces} piezas`
-              : `Llevas ${total} de ${pieces} — te ${missing === 1 ? "falta 1 pieza" : `faltan ${missing} piezas`}`}
-          </p>
-        </div>
+        )}
+
       </div>
 
-      <div className="border-t-2 border-dashed border-brand-blush px-6 pb-6 pt-4">
+      {/* Pegado abajo: con dos secciones la ventana es larga y el botón siempre debe verse */}
+      <div className="sticky bottom-0 border-t-2 border-dashed border-brand-blush bg-brand-bg px-6 pb-6 pt-3">
+        <p id={hintId} aria-live="polite" className="mb-2 text-base font-semibold text-brand-cocoa">
+          {complete ? `Listo: ${pieces} piezas` : missingText}
+        </p>
         <button
           type="button"
           onClick={confirm}
@@ -175,6 +161,116 @@ function BuilderBody({ item, onClose }: { item: MenuItem; onClose: () => void })
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * Un reparto de las piezas entre varios tipos (gyoza/dumpling, o rellenos): atajos, un renglón por tipo y una barra de
+ * avance. `choosable` son los tipos que se pueden elegir (los agotados se ven pero quedan apagados).
+ */
+function SplitSection({
+  heading,
+  types,
+  choosable,
+  soldOut = new Set<string>(),
+  notes = {},
+  split,
+  onChange,
+  pieces,
+  noun,
+  only,
+}: {
+  heading: string | null;
+  types: PieceType[];
+  choosable: PieceType[];
+  soldOut?: Set<string>;
+  notes?: Record<string, string>;
+  split: PieceSplit;
+  onChange: (next: PieceSplit | ((prev: PieceSplit) => PieceSplit)) => void;
+  pieces: number;
+  /** "de dumpling", "de relleno res": para los nombres de los botones. */
+  noun: (t: PieceType) => string;
+  /** Texto del atajo de un solo tipo: "dumplings", "puerco". */
+  only: (t: PieceType) => string;
+}) {
+  const total = splitTotal(split);
+  const half = choosable.length >= 2 ? evenSplit(pieces, choosable) : null;
+  const headingId = useId();
+  return (
+    <section aria-labelledby={heading ? headingId : undefined}>
+      {heading && (
+        <h3 id={headingId} className="font-display text-xl font-bold text-brand-berryText">
+          {heading}
+        </h3>
+      )}
+
+      {/* Atajos (con 1 sola pieza o un solo tipo posible no tienen sentido) */}
+      <div className={cn("mt-2 flex flex-wrap gap-2", (pieces <= 1 || choosable.length < 2) && "hidden")}>
+        {half && (
+          <Chip active={sameSplit(split, half, types)} onClick={() => onChange(half)}>
+            {halfAndHalfLabel}
+          </Chip>
+        )}
+        {choosable.map((t) => (
+          <Chip key={t.id} active={sameSplit(split, allOf(t.id, pieces), types)} onClick={() => onChange(allOf(t.id, pieces))}>
+            Solo {only(t)}
+          </Chip>
+        ))}
+      </div>
+
+      {/* Un renglón por tipo */}
+      <ul className="mt-3 divide-y-2 divide-dotted divide-brand-cocoa/15">
+        {types.map((t) => {
+          const n = split[t.id] ?? 0;
+          const off = soldOut.has(t.id);
+          return (
+            <li key={t.id} className={cn("flex items-center justify-between gap-3 py-3", off && "opacity-60")}>
+              <span className="min-w-0">
+                <span className="font-display text-xl font-bold text-brand-cocoa">{t.label}</span>
+                {off && <SoldOutTag />}
+                {notes[t.id] && <span className="block text-sm text-brand-cocoaMuted">{notes[t.id]}</span>}
+              </span>
+              <div className="flex shrink-0 items-center gap-1 rounded-full bg-white/80 p-0.5 ring-2 ring-brand-berry">
+                <button
+                  type="button"
+                  onClick={() => onChange((s) => decrementSplit(s, t.id))}
+                  disabled={n === 0}
+                  aria-label={`Quitar una pieza ${noun(t)}`}
+                  className={`grid h-10 w-10 place-items-center rounded-full text-brand-berryText transition-colors duration-150 hover:bg-brand-blush/40 disabled:opacity-35 disabled:hover:bg-transparent ${focusRing}`}
+                >
+                  <MinusIcon className="h-5 w-5" />
+                </button>
+                <span className="w-8 text-center font-display text-xl font-bold text-brand-cocoa" aria-label={`${n} ${noun(t)}`}>
+                  {n}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChange((s) => incrementSplit(s, t.id, pieces, choosable))}
+                  disabled={off}
+                  aria-label={`Agregar una pieza ${noun(t)}`}
+                  className={`grid h-10 w-10 place-items-center rounded-full bg-brand-berry text-white transition-colors duration-150 hover:bg-brand-berryHover disabled:opacity-35 disabled:hover:bg-brand-berry ${focusRing}`}
+                >
+                  <PlusIcon className="h-5 w-5" />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Avance */}
+      <div className="mt-3">
+        <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-brand-blush/50">
+          <div
+            className="h-full rounded-full bg-brand-berry transition-[width] duration-200"
+            style={{ width: `${pieces ? (total / pieces) * 100 : 0}%` }}
+          />
+        </div>
+        <p className="mt-1 text-sm text-brand-cocoaMuted">
+          {total === pieces ? `${total} de ${pieces} piezas` : `Llevas ${total} de ${pieces}`}
+        </p>
+      </div>
+    </section>
   );
 }
 

@@ -3,16 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { modeLabels, modeOf, toneLabels, type AdminResult, type MenuKind, type StatusMode } from "@/lib/menu/admin";
-import { menuTones, type CategoryRow, type ItemRow, type MenuRows, type SheetRow } from "@/lib/menu/types";
+import { menuTones, type CategoryRow, type FillingRow, type ItemRow, type MenuRows, type SheetRow } from "@/lib/menu/types";
 import { tones } from "@/components/sections/menu/tones";
 import { cn, formatMXN } from "@/lib/utils";
 import {
   addMenuCategory,
+  addMenuFilling,
   addMenuItem,
   addMenuSheet,
+  deleteMenuFilling,
   deleteMenuItem,
   moveMenuRow,
   saveMenuCategory,
+  saveMenuFilling,
   saveMenuItem,
   saveMenuSheet,
   setMenuStatus,
@@ -240,8 +243,8 @@ const categoryFields = (c: Partial<CategoryRow>): Field[] => [
 function EditToggle({ open, onClick, label, name }: { open: boolean; onClick: () => void; label: string; name: string }) {
   return (
     <button type="button" aria-expanded={open} onClick={onClick} className={cn("min-h-11 text-base font-semibold text-brand-berryText underline underline-offset-4", focus)}>
-      {open ? "Cerrar" : label}
-      <span className="sr-only"> {name}</span>
+      {open ? "Cerrar" : label}{" "}
+      <span className="sr-only">{name}</span>
     </button>
   );
 }
@@ -375,6 +378,103 @@ function CategoryCard({ category, items, today, sheetMode }: { category: Categor
   );
 }
 
+// ───────── Rellenos ─────────
+
+const fillingFields = (f: Partial<FillingRow>): Field[] => [
+  { name: "name", label: "Nombre", type: "text", value: f.name ?? "", hint: "Corto: así se lee en el pedido y en cocina (por ejemplo: Puerco, Res)." },
+  { name: "description", label: "Qué lleva (opcional)", type: "textarea", value: f.description ?? "" },
+];
+
+function FillingRowView({ filling, today }: { filling: FillingRow; today: string }) {
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const del = useRun();
+  const mode = modeOf(filling.status, filling.sold_out_until, today);
+  return (
+    <li className={cn("py-3", mode === "oculto" && "opacity-70")}>
+      <p className="font-display text-lg font-bold leading-snug text-brand-cocoa">{filling.name}</p>
+      {filling.description && <p className="text-sm text-brand-cocoaMuted">{filling.description}</p>}
+      <div className="mt-1 flex flex-wrap items-start gap-x-4 gap-y-1">
+        <StatusSelect key={`${filling.id}-${mode}`} kind="filling" id={filling.id} name={`el relleno ${filling.name}`} mode={mode} />
+        <EditToggle open={editing} onClick={() => setEditing((v) => !v)} label="Editar" name={`el relleno ${filling.name}`} />
+      </div>
+      {editing && (
+        <div>
+          <EditForm
+            fields={fillingFields(filling)}
+            submitLabel="Guardar relleno"
+            onSubmit={(v) => saveMenuFilling(filling.id, v)}
+            onDone={() => setEditing(false)}
+            onCancel={() => setEditing(false)}
+          />
+          <div className="mt-3 flex flex-wrap items-start gap-3">
+            <MoveButtons kind="filling" id={filling.id} name={filling.name} />
+            {confirmDelete ? (
+              <div className="rounded-2xl bg-brand-blush/40 p-3">
+                <p className="text-base text-brand-cocoa">¿Borrar el relleno «{filling.name}»? Los pedidos ya hechos no cambian. Si solo quieres quitarlo por un tiempo, mejor ponlo en «Oculto».</p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" disabled={del.pending} onClick={() => del.run(() => deleteMenuFilling(filling.id))} className={danger}>
+                    Sí, borrar
+                  </button>
+                  <button type="button" onClick={() => setConfirmDelete(false)} className={quiet}>
+                    No
+                  </button>
+                </div>
+                <ErrorText text={del.error} />
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirmDelete(true)} className={danger}>
+                Borrar relleno
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Rellenos de gyozas y dumplings. Con un solo relleno visible no se le pregunta nada al cliente; con dos o más, sí. */
+function FillingsSection({ fillings, today }: { fillings: FillingRow[] | undefined; today: string }) {
+  if (!fillings) {
+    return (
+      <section aria-labelledby="rellenos" className="mt-8">
+        <h2 id="rellenos" className="border-b-4 border-brand-rose pb-2 font-display text-2xl font-bold text-brand-cocoa">
+          Rellenos
+        </h2>
+        <p role="alert" className="mt-3 rounded-2xl bg-brand-blush/40 p-4 text-base text-brand-cocoa">
+          Para administrar los <strong>rellenos</strong> corre en Supabase → SQL Editor el archivo{" "}
+          <code>supabase/migrations/20261215120000_rellenos.sql</code>.
+        </p>
+      </section>
+    );
+  }
+  const visible = fillings.filter((f) => modeOf(f.status, f.sold_out_until, today) !== "oculto").length;
+  return (
+    <section aria-labelledby="rellenos" className="mt-8">
+      <h2 id="rellenos" className="border-b-4 border-brand-rose pb-2 font-display text-2xl font-bold text-brand-cocoa">
+        Rellenos
+        <span className="ml-2 text-base font-semibold text-brand-cocoaMuted">(gyozas y dumplings)</span>
+      </h2>
+      <p className="mt-2 rounded-2xl bg-brand-cream p-3 text-base text-brand-cocoa">
+        {visible >= 2
+          ? "Hay dos o más rellenos visibles: cada plato y paquete le pide elegir el relleno al cliente (y puede repartirlo, por ejemplo 4 de puerco y 2 de res)."
+          : "Solo hay un relleno visible, así que no se le pregunta nada al cliente. Activa otro (por ejemplo Res) cuando lo empieces a vender."}
+      </p>
+      <ul className="mt-2 divide-y-2 divide-dashed divide-brand-blush">
+        {[...fillings].sort(byPosition).map((f) => (
+          <FillingRowView key={f.id} filling={f} today={today} />
+        ))}
+      </ul>
+      <AddButton label="Agregar relleno">
+        {(close) => (
+          <EditForm fields={fillingFields({})} submitLabel="Agregar relleno" onSubmit={(v) => addMenuFilling(v)} onDone={close} onCancel={close} />
+        )}
+      </AddButton>
+    </section>
+  );
+}
+
 function SheetSection({ sheet, categories, items, today }: { sheet: SheetRow; categories: CategoryRow[]; items: ItemRow[]; today: string }) {
   const [editing, setEditing] = useState(false);
   const mode = modeOf(sheet.status, sheet.sold_out_until, today);
@@ -426,6 +526,7 @@ function SheetSection({ sheet, categories, items, today }: { sheet: SheetRow; ca
 export function MenuEditor({ rows, today }: { rows: MenuRows; today: string }) {
   return (
     <div>
+      <FillingsSection fillings={rows.fillings} today={today} />
       {[...rows.sheets].sort(byPosition).map((sheet) => (
         <SheetSection
           key={sheet.id}

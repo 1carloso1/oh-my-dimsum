@@ -5,6 +5,7 @@ import type { MenuItem, OrderDetails, OrderLine, PieceSplit } from "@/types";
 import { useMenu } from "@/hooks/useMenu";
 import { emptyDetails } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
+import { asksFilling, fillingTypes } from "@/lib/fillings";
 import {
   LAST_ORDER_KEY,
   ORDER_KEY,
@@ -20,15 +21,18 @@ interface OrderContextValue {
   lines: OrderLine[];
   totalItems: number;
   totalPrice: number;
-  /** Líneas del pedido cuyo producto está agotado ahora (hay que quitarlas para poder enviarlo). */
+  /** Líneas del pedido cuyo producto (o relleno) está agotado ahora: hay que quitarlas para poder enviarlo. */
   soldOutLines: OrderLine[];
+  /** Nombres de los rellenos agotados que trae una línea (vacío si ninguno). */
+  soldOutFillingNames: (line: OrderLine) => string[];
   /** Cuántas unidades de un producto hay en el pedido, sumando todos sus repartos. */
   quantityOf: (itemId: string) => number;
   /**
-   * Agrega una unidad. Los productos con `pieces` requieren un reparto válido (suma = piezas);
-   * si no lo es, no se agrega nada. Mismo producto con mismo reparto = misma línea.
+   * Agrega una unidad. Los productos con `pieces` requieren un reparto válido (suma = piezas) y, si hay 2 o más
+   * rellenos visibles, un reparto de rellenos válido; si no lo son, no se agrega nada.
+   * Mismo producto con mismo reparto y relleno = misma línea.
    */
-  add: (item: MenuItem, split?: PieceSplit) => void;
+  add: (item: MenuItem, split?: PieceSplit, fillings?: PieceSplit) => void;
   /** Las siguientes tres reciben la `key` de la línea (OrderLine.key; para un producto sin reparto es su id). */
   increment: (key: string) => void;
   /** Quita una unidad (si queda en 0, la línea desaparece). */
@@ -71,9 +75,10 @@ export interface StorageKeys {
 const publicKeys: StorageKeys = { order: ORDER_KEY, last: LAST_ORDER_KEY };
 
 export function OrderProvider({ children, storageKeys = publicKeys }: { children: ReactNode; storageKeys?: StorageKeys }) {
-  const { items: menuItems, isSoldOut } = useMenu();
+  const { items: menuItems, isSoldOut, fillings: menuFillings } = useMenu();
   // El menú no cambia mientras la página está abierta; se lee por ref para no volver a cargar el pedido guardado.
   const menuItemsRef = useRef(menuItems);
+  const menuFillingsRef = useRef(menuFillings);
   const [byKey, setByKey] = useState<Record<string, OrderLine>>({});
   const [details, setDetailsState] = useState<OrderDetails>(emptyDetails);
   const [lastOrder, setLastOrder] = useState<StoredOrder | null>(null);
@@ -82,13 +87,19 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
   const [isOpen, setIsOpen] = useState(false);
   const [builderItem, setBuilderItem] = useState<MenuItem | null>(null);
 
-  const add = useCallback((item: MenuItem, split?: PieceSplit) => {
+  const add = useCallback((item: MenuItem, split?: PieceSplit, fillings?: PieceSplit) => {
     if (item.pieces !== undefined && !isValidSplit(split, item.pieces)) return;
     const clean = item.pieces !== undefined && split ? normalizeSplit(split) : undefined;
-    const key = lineKey(item.id, clean);
+    let cleanFillings: PieceSplit | undefined;
+    if (asksFilling(item, menuFillingsRef.current)) {
+      const types = fillingTypes(menuFillingsRef.current);
+      if (!isValidSplit(fillings, item.pieces!, types)) return;
+      cleanFillings = normalizeSplit(fillings!, types);
+    }
+    const key = lineKey(item.id, clean, undefined, cleanFillings);
     setByKey((prev) => ({
       ...prev,
-      [key]: { key, item, split: clean, quantity: (prev[key]?.quantity ?? 0) + 1 },
+      [key]: { key, item, split: clean, fillings: cleanFillings, quantity: (prev[key]?.quantity ?? 0) + 1 },
     }));
   }, []);
 
@@ -121,7 +132,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
   useEffect(() => {
     const saved = parseStored(readStorage(storageKeys.order));
     if (saved) {
-      const restored = restoreLines(saved.lines, menuItemsRef.current);
+      const restored = restoreLines(saved.lines, menuItemsRef.current, menuFillingsRef.current);
       setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
       setDetailsState(saved.details);
     }
@@ -154,7 +165,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
 
   const repeatLastOrder = useCallback(() => {
     if (!lastOrder) return;
-    const restored = restoreLines(lastOrder.lines, menuItemsRef.current);
+    const restored = restoreLines(lastOrder.lines, menuItemsRef.current, menuFillingsRef.current);
     setByKey(Object.fromEntries(restored.map((l) => [l.key, l])));
     // El día ya pasó y la nota era de aquel pedido: se eligen de nuevo.
     setDetailsState({ ...lastOrder.details, dayKey: "", note: "" });
@@ -167,11 +178,15 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
 
   const value = useMemo<OrderContextValue>(() => {
     const lines = Object.values(byKey);
+    const soldOutFillings = new Map(menuFillings.filter((f) => f.soldOut).map((f) => [f.id, f.name]));
+    const soldOutFillingNames = (line: OrderLine) =>
+      Object.keys(line.fillings ?? {}).flatMap((id) => (soldOutFillings.has(id) ? [soldOutFillings.get(id)!] : []));
     return {
       lines,
       totalItems: lines.reduce((sum, l) => sum + l.quantity, 0),
       totalPrice: lines.reduce((sum, l) => sum + l.quantity * l.item.price, 0),
-      soldOutLines: lines.filter((l) => isSoldOut(l.item.id)),
+      soldOutLines: lines.filter((l) => isSoldOut(l.item.id) || soldOutFillingNames(l).length > 0),
+      soldOutFillingNames,
       quantityOf: (itemId) => lines.reduce((sum, l) => (l.item.id === itemId ? sum + l.quantity : sum), 0),
       add,
       increment,
@@ -180,7 +195,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
       clear,
       details,
       setDetails,
-      hasLastOrder: lastOrder !== null && restoreLines(lastOrder.lines, menuItems).length > 0,
+      hasLastOrder: lastOrder !== null && restoreLines(lastOrder.lines, menuItems, menuFillings).length > 0,
       rememberOrder,
       repeatLastOrder,
       isOpen,
@@ -190,7 +205,7 @@ export function OrderProvider({ children, storageKeys = publicKeys }: { children
       openBuilder,
       closeBuilder,
     };
-  }, [byKey, details, lastOrder, isOpen, builderItem, menuItems, isSoldOut, add, increment, decrement, removeLine, setDetails, clear, rememberOrder, repeatLastOrder, open, close, openBuilder, closeBuilder]);
+  }, [byKey, details, lastOrder, isOpen, builderItem, menuItems, menuFillings, isSoldOut, add, increment, decrement, removeLine, setDetails, clear, rememberOrder, repeatLastOrder, open, close, openBuilder, closeBuilder]);
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;
 }

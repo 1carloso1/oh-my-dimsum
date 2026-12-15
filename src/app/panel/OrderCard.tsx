@@ -1,3 +1,4 @@
+import { describeNamedFillings } from "@/lib/fillings";
 import { describeSplit } from "@/lib/orderLines";
 import { formatMXN } from "@/lib/utils";
 import { activeStatuses, formatTime, isLocal, paymentLabel, sourceLabel, statusLabels, type OrderRow } from "@/lib/panel/orders";
@@ -48,6 +49,9 @@ export function OrderCard({ order, overdue = false }: { order: OrderRow; overdue
             <span className="font-semibold">{item.quantity} ×</span> {item.name}
             {item.split && (
               <span className="block text-sm font-semibold text-brand-berryText">{describeSplit(item.split)}</span>
+            )}
+            {item.fillings && describeNamedFillings(item.fillings) && (
+              <span className="block text-sm font-semibold text-brand-berryText">Relleno: {describeNamedFillings(item.fillings)}</span>
             )}
           </li>
         ))}

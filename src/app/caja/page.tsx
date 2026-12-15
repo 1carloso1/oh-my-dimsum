@@ -8,7 +8,7 @@ import { nowInZone } from "@/lib/deliveryDates";
 import { MenuProvider } from "@/hooks/useMenu";
 import { loadMenu } from "@/lib/menu/server";
 import { readLocalSaleStatus, type LocalSaleStaffReader } from "@/lib/orders/localSale";
-import { ordersSelect, parseOrderRows } from "@/lib/panel/orders";
+import { withFillingsFallback, parseOrderRows } from "@/lib/panel/orders";
 import { createClient, getStaffUser } from "@/lib/supabase/server";
 import { LocalSaleControl } from "../panel/LocalSaleControl";
 import { CajaApp } from "./CajaApp";
@@ -28,13 +28,15 @@ export default async function CajaPage() {
   const supabase = await createClient();
   const today = dateKey(nowInZone(zonaHoraria));
   const [{ data, error }, staffCheck, localSale, menu] = await Promise.all([
-    supabase
-      .from("orders")
-      .select(ordersSelect)
-      // "De hoy": lo que se vendió hoy (local o en línea) y los pedidos en línea que se entregan hoy
-      .or(`order_date.eq.${today},delivery_day.eq.${today}`)
-      .order("created_at", { ascending: false })
-      .limit(300),
+    withFillingsFallback((select) =>
+      supabase
+        .from("orders")
+        .select(select)
+        // "De hoy": lo que se vendió hoy (local o en línea) y los pedidos en línea que se entregan hoy
+        .or(`order_date.eq.${today},delivery_day.eq.${today}`)
+        .order("created_at", { ascending: false })
+        .limit(300),
+    ),
     supabase.rpc("is_staff"),
     readLocalSaleStatus(supabase as unknown as LocalSaleStaffReader),
     loadMenu(),

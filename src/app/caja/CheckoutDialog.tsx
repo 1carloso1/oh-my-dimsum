@@ -9,6 +9,8 @@ import { paymentMethods } from "@/lib/data/payments";
 import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
 import { emptyDetails, limits, validateDetails, type DetailErrors } from "@/lib/orderDetails";
 import { describeSplit } from "@/lib/orderLines";
+import { describeLinePieces } from "@/lib/fillings";
+import { useMenu } from "@/hooks/useMenu";
 import { cashShortcuts, changeFor, parsePesos } from "@/lib/caja/money";
 import { cn, formatMXN } from "@/lib/utils";
 import type { PaymentMethod } from "@/types";
@@ -40,6 +42,7 @@ export function CheckoutDialog({
   onDone: (sale: CompletedSale) => void;
 }) {
   const { lines, totalPrice, increment, decrement, removeLine, clear, details, setDetails } = useOrder();
+  const { fillings } = useMenu();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [payment, setPayment] = useState<PaymentMethod>("efectivo");
   const [received, setReceived] = useState("");
@@ -104,7 +107,12 @@ export function CheckoutDialog({
     start(async () => {
       const result = await createSale({
         kind: "whatsapp",
-        lines: lines.map((l) => ({ id: l.item.id, quantity: l.quantity, ...(l.split ? { split: l.split } : {}) })),
+        lines: lines.map((l) => ({
+          id: l.item.id,
+          quantity: l.quantity,
+          ...(l.split ? { split: l.split } : {}),
+          ...(l.fillings ? { fillings: l.fillings } : {}),
+        })),
         details,
       });
       if (!result.ok) {
@@ -133,7 +141,12 @@ export function CheckoutDialog({
     setError("");
     start(async () => {
       const result = await createSale({
-        lines: lines.map((l) => ({ id: l.item.id, quantity: l.quantity, ...(l.split ? { split: l.split } : {}) })),
+        lines: lines.map((l) => ({
+          id: l.item.id,
+          quantity: l.quantity,
+          ...(l.split ? { split: l.split } : {}),
+          ...(l.fillings ? { fillings: l.fillings } : {}),
+        })),
         payment,
         cashReceived: cash,
         name,
@@ -184,7 +197,9 @@ export function CheckoutDialog({
                 <li key={l.key} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="text-base font-semibold leading-snug text-brand-cocoa">{l.item.name}</p>
-                    {l.split && <p className="text-sm font-semibold text-brand-berryText">{describeSplit(l.split)}</p>}
+                    {describeLinePieces(l, fillings, describeSplit) && (
+                      <p className="text-sm font-semibold text-brand-berryText">{describeLinePieces(l, fillings, describeSplit)}</p>
+                    )}
                     <p className="text-sm text-brand-cocoaMuted">{formatMXN(l.item.price * l.quantity)}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">

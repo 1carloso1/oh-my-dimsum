@@ -1,6 +1,7 @@
 import type { DetailErrors, OrderMessageInfo } from "@/lib/orderDetails";
 import type { LocalSaleDay } from "@/lib/localSale";
 import type { MenuItem } from "@/types";
+import type { LiveFilling } from "@/lib/menu/types";
 import { buildCajaOrder, parseCajaRequest } from "./caja";
 import type { CreateOrderArgs } from "./build";
 import { buildWhatsappOrder, isWhatsappRequest, needsLocalSale } from "./whatsapp";
@@ -20,6 +21,8 @@ export type SaleResult =
 export interface CajaSaleDeps {
   /** Productos que se pueden cobrar hoy, con los precios de la base de datos. Sin esto se usa el menú del código. */
   items?: MenuItem[];
+  /** Rellenos visibles hoy (con 2 o más, cada plato o paquete debe traer su relleno). */
+  fillings?: LiveFilling[];
   /** Ids de productos agotados ahora: la caja tampoco los vende. */
   soldOutIds?: string[];
   /** Llama a create_order con la llave de servicio. Lanza si falla. */
@@ -35,7 +38,7 @@ export async function createCajaSale(raw: unknown, deps: CajaSaleDeps): Promise<
 
   const parsed = parseCajaRequest(raw);
   if (!parsed.ok) return parsed;
-  const built = buildCajaOrder(parsed.value, deps.items);
+  const built = buildCajaOrder(parsed.value, deps.items, deps.fillings);
   if (!built.ok) return built;
   const blocked = soldOutError(built.args.p_items, deps.soldOutIds);
   if (blocked) return { ok: false, error: blocked };
@@ -61,7 +64,7 @@ async function createWhatsappSale(raw: unknown, deps: CajaSaleDeps): Promise<Sal
     }
   }
 
-  const built = buildWhatsappOrder(raw, now, localSale, deps.items);
+  const built = buildWhatsappOrder(raw, now, localSale, deps.items, deps.fillings);
   if (!built.ok) return built;
   const blocked = soldOutError(built.args.p_items, deps.soldOutIds);
   if (blocked) return { ok: false, error: blocked };

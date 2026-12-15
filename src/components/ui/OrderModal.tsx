@@ -13,7 +13,9 @@ import { describeOrderInfo, validateDetails } from "@/lib/orderDetails";
 import { ButtonLink, buttonClass } from "./Button";
 import { DeliveryForm } from "./DeliveryForm";
 import { CloseIcon, TrashIcon, WhatsAppIcon } from "./Icons";
+import { useMenu } from "@/hooks/useMenu";
 import { describeSplit } from "@/lib/orderLines";
+import { describeLinePieces } from "@/lib/fillings";
 import { LineStepper } from "./QuantityStepper";
 import { SoldOutTag } from "./SoldOutTag";
 
@@ -22,6 +24,7 @@ export function OrderModal() {
   const {
     lines,
     soldOutLines,
+    soldOutFillingNames,
     totalItems,
     totalPrice,
     removeLine,
@@ -34,6 +37,7 @@ export function OrderModal() {
     isOpen,
     close,
   } = useOrder();
+  const { fillings } = useMenu();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const noteId = useId();
   const formRef = useRef<HTMLDivElement>(null);
@@ -65,7 +69,7 @@ export function OrderModal() {
   const times = useDeliveryTimes();
   const info = describeOrderInfo(details, dates, times);
   const hasSoldOut = soldOutLines.length > 0;
-  const href = info ? buildWhatsAppLink(buildOrderMessage(lines, totalPrice, info)) : "";
+  const href = info ? buildWhatsAppLink(buildOrderMessage(lines, totalPrice, info, undefined, fillings)) : "";
 
   // Con el registro activo el pedido se guarda primero (y de ahí sale el folio); el WhatsApp se abre con un clic aparte.
   const onSaved = useCallback(() => {
@@ -80,6 +84,7 @@ export function OrderModal() {
     lines,
     details,
     info,
+    fillings,
     onSaved,
   });
   const sent = submitState.status === "sent" ? submitState : null;
@@ -189,7 +194,9 @@ export function OrderModal() {
               <div className="flex-1 overflow-y-auto px-6">
                 <ul className="divide-y-2 divide-dotted divide-brand-cocoa/15">
                   {lines.map((line) => {
-                    const { item, quantity, split } = line;
+                    const { item, quantity } = line;
+                    const pieces = describeLinePieces(line, fillings, describeSplit);
+                    const badFillings = soldOutFillingNames(line);
                     return (
                       <li key={line.key} className="py-4">
                         <div className="flex items-start justify-between gap-3">
@@ -198,16 +205,17 @@ export function OrderModal() {
                               {item.name}
                               {soldOutLines.includes(line) && <SoldOutTag />}
                             </p>
-                            {split && (
-                              <p className="mt-0.5 text-base font-semibold text-brand-berryText">
-                                {describeSplit(split)}
+                            {pieces && <p className="mt-0.5 text-base font-semibold text-brand-berryText">{pieces}</p>}
+                            {badFillings.length > 0 && (
+                              <p className="mt-0.5 text-base font-semibold text-brand-cocoa">
+                                Se agotó el relleno de {badFillings.join(" y ").toLowerCase()}: quita esta línea y vuelve a armarla.
                               </p>
                             )}
                           </div>
                           <button
                             type="button"
                             onClick={() => removeLine(line.key)}
-                            aria-label={`Quitar ${item.name}${split ? ` (${describeSplit(split)})` : ""} del pedido`}
+                            aria-label={`Quitar ${item.name}${pieces ? ` (${pieces})` : ""} del pedido`}
                             className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-brand-berryText transition-colors duration-150 hover:bg-brand-blush/40 ${focusRing}`}
                           >
                             <TrashIcon className="h-5 w-5" />

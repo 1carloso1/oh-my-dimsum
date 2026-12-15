@@ -1,6 +1,7 @@
 import type { MenuCategory, MenuItem } from "@/types";
 import { stateOn, worstOf } from "./availability";
-import type { LiveMenu, MenuRows } from "./types";
+import { codeFillingRows } from "./fillingRows";
+import type { LiveFilling, LiveMenu, MenuRows } from "./types";
 
 const byPosition = <T extends { position: number; id: string }>(a: T, b: T) => a.position - b.position || a.id.localeCompare(b.id);
 
@@ -59,7 +60,12 @@ export function buildLiveMenu(rows: MenuRows, today: string, source: LiveMenu["s
     .filter((s) => sheetState.get(s.id) !== "oculto" && (categoriesBySheet.get(s.id)?.length ?? 0) > 0)
     .map((s) => ({ id: s.id, label: s.label, categoryIds: categoriesBySheet.get(s.id)! }));
 
-  return { source, sheets, categories, soldOutIds };
+  const fillings: LiveFilling[] = [...(rows.fillings ?? codeFillingRows())].sort(byPosition).flatMap((f) => {
+    const state = stateOn(f.status, f.sold_out_until, today);
+    return state === "oculto" ? [] : [{ id: f.id, name: f.name, description: f.description, soldOut: state === "agotado" }];
+  });
+
+  return { source, sheets, categories, soldOutIds, fillings };
 }
 
 /** Todos los productos visibles del menú (para validar pedidos). */

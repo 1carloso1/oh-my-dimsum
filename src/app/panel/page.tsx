@@ -14,7 +14,7 @@ import {
   groupTitle,
   isOverdue,
   originTabs,
-  ordersSelect,
+  withFillingsFallback,
   panelTabs,
   parseOrderRows,
   parseOrigin,
@@ -56,7 +56,7 @@ export default async function PanelPage({
   // deciden qué puede ver. Si su correo no está en la tabla `staff`, la base no le devuelve nada.
   const supabase = await createClient();
   const [{ data, error }, staffCheck, localSale] = await Promise.all([
-    supabase.from("orders").select(ordersSelect).order("created_at", { ascending: false }).limit(MAX_ORDERS),
+    withFillingsFallback((select) => supabase.from("orders").select(select).order("created_at", { ascending: false }).limit(MAX_ORDERS)),
     supabase.rpc("is_staff"),
     readLocalSaleStatus(supabase as unknown as LocalSaleStaffReader),
   ]);
@@ -162,6 +162,11 @@ export default async function PanelPage({
                   {group.production.pieces.map((p) => (
                     <li key={p.id}>
                       <span className="font-display text-xl font-bold">{p.count}</span> {p.label}
+                    </li>
+                  ))}
+                  {group.production.fillings.map((f) => (
+                    <li key={`relleno-${f.name}`}>
+                      <span className="font-display text-xl font-bold">{f.count}</span> de {f.name.toLowerCase()}
                     </li>
                   ))}
                   {group.production.others.map((o) => (

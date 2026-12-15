@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modeOf, parseCategoryInput, parseItemInput, parseSheetInput, planMove, slugify, statusPatch, uniqueId } from "./admin";
+import { addFilling, modeOf, moveRow, parseCategoryInput, parseFillingInput, parseItemInput, parseSheetInput, planMove, removeFilling, saveFilling, setStatus, slugify, statusPatch, uniqueId, type MenuDb } from "./admin";
 
 describe("parseItemInput", () => {
   it("limpia y acepta un producto válido", () => {
@@ -87,5 +87,91 @@ describe("planMove", () => {
     const tie = [{ id: "a", position: 0 }, { id: "b", position: 0 }, { id: "c", position: 0 }];
     const moved = planMove(tie, "c", "up");
     expect(new Set(moved.map((m) => m.position)).size).toBe(moved.length);
+  });
+});
+
+// Base en memoria con lo mínimo de supabase-js que usan las operaciones de rellenos.
+function memoryDb(rows: Record<string, unknown>[], failWith?: { code?: string; message: string }): MenuDb & { rows: Record<string, unknown>[] } {
+  const db = {
+    rows,
+    from: () => ({
+      select: () => Promise.resolve(failWith ? { data: null, error: failWith } : { data: db.rows.map((r) => ({ ...r })), error: null }),
+      insert: (values: Record<string, unknown>) => {
+        if (!failWith) db.rows.push({ ...values });
+        return Promise.resolve({ data: null, error: failWith ?? null });
+      },
+      update: (values: Record<string, unknown>) => filter((hit) => hit.forEach((r) => Object.assign(r, values))),
+      delete: () => filter((hit) => hit.forEach((r) => db.rows.splice(db.rows.indexOf(r), 1))),
+    }),
+  };
+  function filter(apply: (hit: Record<string, unknown>[]) => void) {
+    let id: unknown;
+    const q = {
+      eq: (_c: string, v: unknown) => ((id = v), q),
+      order: () => q,
+      select: () => q,
+      then: (ok: (r: unknown) => unknown) => {
+        const hit = db.rows.filter((r) => r.id === id);
+        if (!failWith) apply(hit);
+        return Promise.resolve(failWith ? { data: null, error: failWith } : { data: hit.map((r) => ({ id: r.id })), error: null }).then(ok);
+      },
+    };
+    return q as never;
+  }
+  return db as never;
+}
+const puerco = { id: "puerco", name: "Puerco", description: "", position: 10, status: "disponible", sold_out_until: null };
+const res = { id: "res", name: "Res", description: "", position: 20, status: "oculto", sold_out_until: null };
+
+describe("rellenos: parseFillingInput", () => {
+  it("limpia y acepta", () => {
+    expect(parseFillingInput({ name: "  Pollo   rostizado ", description: " con  verduras " })).toEqual({
+      ok: true,
+      value: { name: "Pollo rostizado", description: "con verduras" },
+    });
+  });
+  it("rechaza nombre vacío o largo y descripción larga", () => {
+    expect(parseFillingInput({ name: "" })).toMatchObject({ ok: false });
+    expect(parseFillingInput({ name: "a".repeat(41) })).toMatchObject({ ok: false });
+    expect(parseFillingInput({ name: "Res", description: "a".repeat(201) })).toMatchObject({ ok: false });
+    expect(parseFillingInput(null)).toMatchObject({ ok: false });
+  });
+});
+
+describe("rellenos: operaciones", () => {
+  it("agrega uno nuevo al final, con id sin repetir", async () => {
+    const db = memoryDb([{ ...puerco }, { ...res }]);
+    const r = await addFilling(db, { name: "Pollo", description: "" });
+    expect(r).toEqual({ ok: true, id: "pollo" });
+    expect(db.rows.at(-1)).toMatchObject({ id: "pollo", name: "Pollo", position: 30 });
+  });
+  it("no deja dos rellenos con el mismo nombre (sin importar mayúsculas), ni al agregar ni al editar", async () => {
+    const db = memoryDb([{ ...puerco }, { ...res }]);
+    expect(await addFilling(db, { name: "  RES " })).toMatchObject({ ok: false, error: expect.stringContaining("Ya hay un relleno") });
+    expect(await saveFilling(db, "res", { name: "puerco" })).toMatchObject({ ok: false });
+    // conservar su propio nombre sí se puede (solo cambia la descripción)
+    expect(await saveFilling(db, "res", { name: "Res", description: "de rancho" })).toEqual({ ok: true });
+    expect(db.rows[1]).toMatchObject({ description: "de rancho" });
+  });
+  it("cambia el estado y el orden con las mismas funciones del resto del menú", async () => {
+    const db = memoryDb([{ ...puerco }, { ...res }]);
+    expect(await setStatus(db, "filling", "res", "disponible", "2026-12-15")).toEqual({ ok: true });
+    expect(db.rows[1]).toMatchObject({ status: "disponible", sold_out_until: null });
+    expect(await setStatus(db, "filling", "res", "hoy", "2026-12-15")).toEqual({ ok: true });
+    expect(db.rows[1]).toMatchObject({ status: "agotado", sold_out_until: "2026-12-15" });
+    expect(await moveRow(db, "filling", "res", "up")).toEqual({ ok: true });
+    expect(db.rows.find((r) => r.id === "res")?.position).toBe(10);
+  });
+  it("borra y avisa si ya no existe", async () => {
+    const db = memoryDb([{ ...puerco }, { ...res }]);
+    expect(await removeFilling(db, "res")).toEqual({ ok: true });
+    expect(db.rows).toHaveLength(1);
+    expect(await removeFilling(db, "res")).toMatchObject({ ok: false });
+    expect(await removeFilling(db, "Mal Id")).toMatchObject({ ok: false });
+  });
+  it("si falta la tabla (SQL sin correr) dice qué archivo correr", async () => {
+    const db = memoryDb([], { code: "42P01", message: 'relation "public.menu_fillings" does not exist' });
+    const r = await addFilling(db, { name: "Pollo" });
+    expect(!r.ok && r.error).toContain("20261215120000_rellenos.sql");
   });
 });

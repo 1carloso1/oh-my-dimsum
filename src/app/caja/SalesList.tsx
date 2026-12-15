@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { describeSplit } from "@/lib/orderLines";
+import { describeNamedFillings } from "@/lib/fillings";
 import { sortActiveSales, summarizeSales } from "@/lib/caja/sales";
 import {
   activeStatuses,
@@ -125,7 +126,12 @@ function SaleCard({ order: o }: { order: OrderRow }) {
         </p>
       )}
       <p className="mt-2 text-sm text-brand-cocoa">
-        {o.items.map((i) => `${i.quantity} × ${i.name}${i.split ? ` (${describeSplit(i.split)})` : ""}`).join(" · ")}
+        {o.items
+          .map((i) => {
+            const detail = [i.split ? describeSplit(i.split) : "", i.fillings ? describeNamedFillings(i.fillings) : ""].filter(Boolean).join(" · ");
+            return `${i.quantity} × ${i.name}${detail ? ` (${detail})` : ""}`;
+          })
+          .join(" · ")}
       </p>
       <p className="mt-1 text-sm font-semibold text-brand-cocoa">
         {paymentLabel(o)}

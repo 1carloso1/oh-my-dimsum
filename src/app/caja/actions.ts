@@ -28,6 +28,7 @@ export async function createSale(raw: unknown): Promise<SaleResult> {
 
   return createCajaSale(raw, {
     items: liveItems(menu),
+    fillings: menu.fillings,
     soldOutIds: menu.soldOutIds,
     findLocalSale: () => findActiveLocalSale(admin as unknown as LocalSaleReader),
     createOrder: async (args) => {

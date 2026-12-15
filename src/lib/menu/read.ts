@@ -1,4 +1,4 @@
-import { menuStatuses, menuTones, type CategoryRow, type ItemRow, type MenuRows, type MenuStatus, type SheetRow } from "./types";
+import { menuStatuses, menuTones, type CategoryRow, type FillingRow, type ItemRow, type MenuRows, type MenuStatus, type SheetRow } from "./types";
 
 interface QueryError {
   code?: string;
@@ -72,21 +72,36 @@ function parseItem(r: Record<string, unknown>): ItemRow | null {
   };
 }
 
+function parseFilling(r: Record<string, unknown>): FillingRow | null {
+  if (!isStr(r.id, 40) || !isStr(r.name, 40) || !isInt(r.position) || !isStatus(r.status) || !isDay(r.sold_out_until)) return null;
+  return {
+    id: r.id,
+    name: r.name,
+    description: typeof r.description === "string" ? r.description : "",
+    position: r.position,
+    status: r.status,
+    sold_out_until: r.sold_out_until,
+  };
+}
+
 const parseAll = <T,>(data: unknown, parse: (r: Record<string, unknown>) => T | null): T[] =>
   rowsOf(data).flatMap((r) => {
     const parsed = parse(r);
     return parsed ? [parsed] : [];
   });
 
-/** Lee las tres tablas del menú. */
+/** Lee las tablas del menú y la de rellenos (si esta última todavía no existe, se usan los rellenos de respaldo). */
 export async function readMenuRows(db: MenuReader): Promise<MenuReadResult> {
-  const [sheets, categories, items] = await Promise.all([
+  const [sheets, categories, items, fillings] = await Promise.all([
     db.from("menu_sheets").select("id, label, position, status, sold_out_until").order("position"),
     db.from("menu_categories").select("id, sheet_id, title, tone, description, position, status, sold_out_until").order("position"),
     db.from("menu_items").select("id, category_id, name, description, price, pieces, position, status, sold_out_until").order("position"),
+    db.from("menu_fillings").select("id, name, description, position, status, sold_out_until").order("position"),
   ]);
   const error = sheets.error ?? categories.error ?? items.error;
   if (error) return { ok: false, missing: isMissingTable(error), message: error.message };
+  // Sin la tabla de rellenos todo sigue funcionando (con el relleno de respaldo); cualquier otro fallo sí se avisa.
+  if (fillings.error && !isMissingTable(fillings.error)) return { ok: false, missing: false, message: fillings.error.message };
 
   return {
     ok: true,
@@ -94,6 +109,7 @@ export async function readMenuRows(db: MenuReader): Promise<MenuReadResult> {
       sheets: parseAll(sheets.data, parseSheet),
       categories: parseAll(categories.data, parseCategory),
       items: parseAll(items.data, parseItem),
+      ...(fillings.error ? {} : { fillings: parseAll(fillings.data, parseFilling) }),
     },
   };
 }

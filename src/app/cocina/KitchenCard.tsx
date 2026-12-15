@@ -1,4 +1,4 @@
-import { describeItemSplit } from "@/lib/cocina/queue";
+import { describeItemFillings, describeItemSplit } from "@/lib/cocina/queue";
 import { formatMXN } from "@/lib/utils";
 import { activeStatuses, formatDay, formatTime, isLocal, paymentLabel, sourceLabel, type OrderRow } from "@/lib/panel/orders";
 import { DeliveryTimer } from "../panel/DeliveryTimer";
@@ -49,6 +49,7 @@ export function KitchenCard({ order, showPayment = false }: { order: OrderRow; s
       <ul className="mt-4 space-y-3 border-t-2 border-dotted border-brand-cocoa/20 pt-4">
         {order.items.map((item, i) => {
           const split = item.split ? describeItemSplit(item.split, item.quantity) : null;
+          const filling = item.fillings ? describeItemFillings(item.fillings, item.quantity) : null;
           return (
             <li key={`${item.itemId}-${i}`} className="text-xl text-brand-cocoa">
               <span className="font-display text-3xl font-bold">{item.quantity}×</span> {item.name}
@@ -56,6 +57,12 @@ export function KitchenCard({ order, showPayment = false }: { order: OrderRow; s
                 <span className="mt-1 block text-lg font-bold text-brand-berryText">
                   {split.each}
                   {split.total && <span className="block text-base font-semibold text-brand-cocoa">En total: {split.total}</span>}
+                </span>
+              )}
+              {filling && filling.each && (
+                <span className="mt-1 block text-lg font-bold text-brand-berryText">
+                  Relleno: {filling.each}
+                  {filling.total && <span className="block text-base font-semibold text-brand-cocoa">En total: {filling.total}</span>}
                 </span>
               )}
             </li>

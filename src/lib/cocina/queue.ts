@@ -1,4 +1,5 @@
 import { describeSplit } from "@/lib/orderLines";
+import { describeNamedFillings } from "@/lib/fillings";
 import { formatDay, type DayGroup, type OrderRow, type OrderStatus, type StatusAction } from "@/lib/panel/orders";
 import type { PieceSplit } from "@/types";
 
@@ -91,4 +92,12 @@ export function describeItemSplit(split: PieceSplit, quantity: number): { each: 
 export function newOrderIds(known: ReadonlySet<string> | null, current: readonly string[]): string[] {
   if (known === null) return [];
   return current.filter((id) => !known.has(id));
+}
+
+/** Igual que describeItemSplit, pero para el relleno (guardado por nombre): «4 de puerco y 2 de res». */
+export function describeItemFillings(fillings: Record<string, number>, quantity: number): { each: string; total: string | null } {
+  return {
+    each: describeNamedFillings(fillings),
+    total: quantity > 1 ? describeNamedFillings(scaleSplit(fillings, quantity)) : null,
+  };
 }

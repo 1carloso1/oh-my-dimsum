@@ -10,6 +10,8 @@ export interface OrderItemRow {
   price: number;
   quantity: number;
   split: Record<string, number> | null;
+  /** Relleno por NOMBRE del momento ({ Puerco: 4, Res: 2 }); null si no se eligió (pedidos anteriores o un solo relleno). */
+  fillings?: Record<string, number> | null;
 }
 
 export interface OrderRow {
@@ -31,11 +33,27 @@ export interface OrderRow {
   items: OrderItemRow[];
 }
 
-/** Consulta de Supabase que alimenta esta pantalla (los nombres de columna van en snake_case). */
-export const ordersSelect =
+const orderColumns =
   "id, number, order_date, source, status, payment_method, payment_status, total, customer_name, note, " +
-  "delivery_day, delivery_point, delivery_is_other, created_at, " +
-  "order_items(item_id, name_snapshot, price_snapshot, quantity, split)";
+  "delivery_day, delivery_point, delivery_is_other, created_at, ";
+
+/** Consulta de Supabase que alimenta esta pantalla (los nombres de columna van en snake_case). */
+export const ordersSelect = `${orderColumns}order_items(item_id, name_snapshot, price_snapshot, quantity, split, fillings)`;
+
+/** La misma consulta sin el relleno: para cuando todavía no se corre el SQL de rellenos. */
+const ordersSelectWithoutFillings = `${orderColumns}order_items(item_id, name_snapshot, price_snapshot, quantity, split)`;
+
+/**
+ * Ejecuta la consulta de pedidos. Si la columna `fillings` todavía no existe (falta correr el SQL de rellenos) reintenta
+ * sin ella, para que cocina, caja y panel nunca se queden en blanco por una actualización a medias.
+ */
+export async function withFillingsFallback<T extends { error: { message: string } | null }>(
+  run: (select: string) => PromiseLike<T>,
+): Promise<T> {
+  const first = await run(ordersSelect);
+  if (first.error && /fillings/i.test(first.error.message)) return run(ordersSelectWithoutFillings);
+  return first;
+}
 
 const statuses: OrderStatus[] = ["nueva", "preparando", "lista", "entregada", "cancelada"];
 /** Pedidos que todavía hay que preparar o entregar. */
@@ -59,6 +77,10 @@ export function parseOrderRows(data: unknown): OrderRow[] {
         it.split && typeof it.split === "object" && !Array.isArray(it.split)
           ? (it.split as Record<string, number>)
           : null;
+      const fillings =
+        it.fillings && typeof it.fillings === "object" && !Array.isArray(it.fillings)
+          ? (it.fillings as Record<string, number>)
+          : null;
       return [
         {
           itemId: str(it.item_id),
@@ -66,6 +88,7 @@ export function parseOrderRows(data: unknown): OrderRow[] {
           price: int(it.price_snapshot),
           quantity: int(it.quantity),
           split,
+          fillings,
         },
       ];
     });
@@ -93,18 +116,24 @@ export function parseOrderRows(data: unknown): OrderRow[] {
 /** Qué hay que preparar: piezas por tipo (según el reparto) y el resto de productos por nombre. */
 export interface ProductionSummary {
   pieces: { id: string; label: string; count: number }[];
+  /** Piezas por relleno (por nombre), solo de lo que trae relleno elegido. */
+  fillings: { name: string; count: number }[];
   others: { name: string; count: number }[];
 }
 
 export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
   const pieces = new Map<string, number>();
   const others = new Map<string, number>();
+  const fillings = new Map<string, number>();
   for (const order of orders) {
     if (order.status === "cancelada") continue;
     for (const item of order.items) {
       if (item.split) {
         for (const [type, count] of Object.entries(item.split)) {
           pieces.set(type, (pieces.get(type) ?? 0) + count * item.quantity);
+        }
+        for (const [name, count] of Object.entries(item.fillings ?? {})) {
+          fillings.set(name, (fillings.get(name) ?? 0) + count * item.quantity);
         }
       } else {
         others.set(item.name, (others.get(item.name) ?? 0) + item.quantity);
@@ -120,6 +149,7 @@ export function summarizeProduction(orders: OrderRow[]): ProductionSummary {
       label: pieceTypes.find((t) => t.id === id)?.plural ?? id,
       count: pieces.get(id)!,
     })),
+    fillings: [...fillings].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es")),
     others: [...others].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es")),
   };
 }

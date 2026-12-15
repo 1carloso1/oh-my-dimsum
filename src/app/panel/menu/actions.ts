@@ -65,3 +65,15 @@ export async function deleteMenuItem(id: unknown): Promise<AdminResult> {
   if (typeof id !== "string") return badKind;
   return run((db) => admin.removeItem(db, id));
 }
+
+export async function saveMenuFilling(id: unknown, input: unknown): Promise<AdminResult> {
+  if (typeof id !== "string") return badKind;
+  return run((db) => admin.saveFilling(db, id, input));
+}
+export async function addMenuFilling(input: unknown): Promise<AdminResult> {
+  return run((db) => admin.addFilling(db, input));
+}
+export async function deleteMenuFilling(id: unknown): Promise<AdminResult> {
+  if (typeof id !== "string") return badKind;
+  return run((db) => admin.removeFilling(db, id));
+}

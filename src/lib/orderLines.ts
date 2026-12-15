@@ -26,12 +26,20 @@ export function isValidSplit(split: PieceSplit | undefined, pieces: number, type
 
 /**
  * Identifica una línea del pedido: el id del producto y, si lo tiene, su reparto.
- * "gd-6" sin reparto; "gd-6|dumpling:3,gyoza:3" con reparto. Mismo reparto = misma línea.
+ * "gd-6" sin reparto; "gd-6|dumpling:3,gyoza:3" con reparto; "gd-6|dumpling:3,gyoza:3|r:puerco:4,res:2" con relleno.
+ * Mismo reparto y mismo relleno = misma línea.
  */
-export function lineKey(itemId: string, split?: PieceSplit, types: PieceType[] = defaultTypes): string {
-  if (!split) return itemId;
-  const parts = Object.entries(normalizeSplit(split, types)).map(([id, n]) => `${id}:${n}`);
-  return parts.length ? `${itemId}|${parts.join(",")}` : itemId;
+export function lineKey(itemId: string, split?: PieceSplit, types: PieceType[] = defaultTypes, fillings?: PieceSplit): string {
+  const parts = split ? Object.entries(normalizeSplit(split, types)).map(([id, n]) => `${id}:${n}`) : [];
+  const base = parts.length ? `${itemId}|${parts.join(",")}` : itemId;
+  // El relleno también distingue la línea: «3+3 de puerco» y «3+3 de res» son líneas distintas (ids ordenados).
+  const fill = fillings
+    ? Object.entries(fillings)
+        .filter(([, n]) => n > 0)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([id, n]) => `${id}:${n}`)
+    : [];
+  return fill.length ? `${base}|r:${fill.join(",")}` : base;
 }
 
 /** "3 dumplings y 3 gyozas", "6 gyozas", "1 dumpling". */

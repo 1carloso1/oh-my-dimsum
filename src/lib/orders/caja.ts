@@ -1,4 +1,5 @@
 import type { MenuItem } from "@/types";
+import type { LiveFilling } from "@/lib/menu/types";
 import { paymentMethods } from "@/lib/data/payments";
 import { limits } from "@/lib/orderDetails";
 import { resolveLines, toRpcItems, type CreateOrderArgs } from "./build";
@@ -7,7 +8,7 @@ import { parseOrderRequest } from "./payload";
 
 /** Venta de la caja tal como llega del navegador (sin precios). */
 export interface CajaRequest {
-  lines: { id: string; quantity: number; split?: Record<string, number> }[];
+  lines: { id: string; quantity: number; split?: Record<string, number>; fillings?: Record<string, number> }[];
   payment: "efectivo" | "transferencia";
   /** Solo efectivo: lo que entregó el cliente; vacío = no se capturó. */
   cashReceived: number | null;
@@ -58,8 +59,8 @@ export type CajaBuild =
   | { ok: false; error: string };
 
 /** Arma la venta con precios del menú del servidor y valida el efectivo recibido contra el total real. */
-export function buildCajaOrder(request: CajaRequest, items?: MenuItem[]): CajaBuild {
-  const resolved = resolveLines(request.lines, items);
+export function buildCajaOrder(request: CajaRequest, items?: MenuItem[], fillings?: LiveFilling[]): CajaBuild {
+  const resolved = resolveLines(request.lines, items, fillings);
   if (!resolved.ok) return resolved;
   if (resolved.lines.length > orderLimits.maxLines) return { ok: false, error: "La venta tiene demasiados productos." };
 

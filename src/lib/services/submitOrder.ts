@@ -26,7 +26,12 @@ export async function submitOrder(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const body = JSON.stringify({
-    lines: lines.map((l) => ({ id: l.item.id, quantity: l.quantity, ...(l.split ? { split: l.split } : {}) })),
+    lines: lines.map((l) => ({
+      id: l.item.id,
+      quantity: l.quantity,
+      ...(l.split ? { split: l.split } : {}),
+      ...(l.fillings ? { fillings: l.fillings } : {}),
+    })),
     details,
   });
   try {

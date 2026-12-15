@@ -130,3 +130,11 @@ describe("newOrderIds", () => {
     expect(newOrderIds(new Set(["a", "b"]), ["b"])).toEqual([]);
   });
 });
+
+describe("relleno en cocina", () => {
+  it("describe el relleno de cada pieza y el total por hacer si piden varios", async () => {
+    const { describeItemFillings } = await import("./queue");
+    expect(describeItemFillings({ Puerco: 4, Res: 2 }, 1)).toEqual({ each: "4 de puerco y 2 de res", total: null });
+    expect(describeItemFillings({ Puerco: 4, Res: 2 }, 3)).toEqual({ each: "4 de puerco y 2 de res", total: "12 de puerco y 6 de res" });
+  });
+});

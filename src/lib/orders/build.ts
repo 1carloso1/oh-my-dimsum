@@ -5,6 +5,8 @@ import { deliveryDatesFor, nowInZone } from "@/lib/deliveryDates";
 import type { LocalSaleDay } from "@/lib/localSale";
 import { describeOrderInfo, validateDetails, type DetailErrors, type OrderMessageInfo } from "@/lib/orderDetails";
 import { isValidSplit, lineKey, normalizeSplit } from "@/lib/orderLines";
+import { asksFilling, fillingTypes } from "@/lib/fillings";
+import type { LiveFilling } from "@/lib/menu/types";
 import { orderLimits } from "./limits";
 import type { OrderRequest } from "./payload";
 
@@ -20,7 +22,15 @@ export interface CreateOrderArgs {
   p_delivery_point: string | null;
   p_delivery_is_other: boolean;
   p_cash_received: number | null;
-  p_items: { id: string; name: string; price: number; quantity: number; split?: Record<string, number> }[];
+  p_items: {
+    id: string;
+    name: string;
+    price: number;
+    quantity: number;
+    split?: Record<string, number>;
+    /** Rellenos por NOMBRE del momento, ej. { Puerco: 4, Res: 2 }. */
+    fillings?: Record<string, number>;
+  }[];
 }
 
 /** Un pedido de la web siempre trae día y punto de entrega. */
@@ -34,6 +44,8 @@ export interface ResolvedLine {
   item: MenuItem;
   quantity: number;
   split?: Record<string, number>;
+  /** Rellenos por NOMBRE del momento (así se guardan en el pedido). */
+  fillings?: Record<string, number>;
 }
 
 export type ResolveResult = { ok: true; lines: ResolvedLine[]; total: number } | { ok: false; error: string };
@@ -41,9 +53,12 @@ export type ResolveResult = { ok: true; lines: ResolvedLine[]; total: number } |
 /**
  * Convierte las líneas que mandó el navegador en líneas confiables: producto y PRECIO salen del menú del servidor,
  * el reparto debe sumar las piezas del producto, y las líneas repetidas se unen (máximo por producto).
+ * Con 2 o más rellenos visibles (`fillings`), cada producto con piezas debe traer un reparto de rellenos válido y de
+ * rellenos que se puedan elegir hoy; con menos, no debe traer ninguno. En el pedido el relleno se guarda por su nombre.
  * Lo comparten los pedidos de la web y los de la caja.
  */
-export function resolveLines(raw: OrderRequest["lines"], items: MenuItem[] = allItems): ResolveResult {
+export function resolveLines(raw: OrderRequest["lines"], items: MenuItem[] = allItems, fillings: LiveFilling[] = []): ResolveResult {
+  const fTypes = fillingTypes(fillings);
   const merged = new Map<string, ResolvedLine>();
   for (const l of raw) {
     const item = items.find((m) => m.id === l.id);
@@ -53,15 +68,29 @@ export function resolveLines(raw: OrderRequest["lines"], items: MenuItem[] = all
     if (item.pieces !== undefined) {
       if (!isValidSplit(l.split, item.pieces)) return { ok: false, error: `Reparto de piezas inválido en «${item.name}».` };
       split = normalizeSplit(l.split!);
-    } else if (l.split) {
+    } else if (l.split || l.fillings) {
       return { ok: false, error: `«${item.name}» no se reparte por piezas.` };
     }
 
-    const key = lineKey(item.id, split);
+    let byId: Record<string, number> | undefined;
+    let named: Record<string, number> | undefined;
+    if (asksFilling(item, fillings)) {
+      if (!isValidSplit(l.fillings, item.pieces!, fTypes)) return { ok: false, error: `Elige el relleno de «${item.name}».` };
+      byId = normalizeSplit(l.fillings!, fTypes);
+      const gone = fillings.filter((f) => f.soldOut && (byId![f.id] ?? 0) > 0).map((f) => f.name);
+      if (gone.length > 0) {
+        return { ok: false, error: `Se agotó el relleno de ${gone.join(" y ").toLowerCase()}. Cambia el relleno de «${item.name}» en tu pedido.` };
+      }
+      named = Object.fromEntries(Object.entries(byId).map(([id, n]) => [fillings.find((f) => f.id === id)!.name, n]));
+    } else if (l.fillings) {
+      return { ok: false, error: "Cambiaron los rellenos disponibles. Revisa tu pedido." };
+    }
+
+    const key = lineKey(item.id, split, undefined, byId);
     const prev = merged.get(key);
     const quantity = (prev?.quantity ?? 0) + l.quantity;
     if (quantity > orderLimits.maxQuantity) return { ok: false, error: `Demasiadas piezas de «${item.name}».` };
-    merged.set(key, { item, quantity, split });
+    merged.set(key, { item, quantity, split, fillings: named });
   }
   const lines = [...merged.values()];
   return { ok: true, lines, total: lines.reduce((sum, l) => sum + l.item.price * l.quantity, 0) };
@@ -75,6 +104,7 @@ export function toRpcItems(lines: ResolvedLine[]): CreateOrderArgs["p_items"] {
     price: l.item.price,
     quantity: l.quantity,
     ...(l.split ? { split: l.split } : {}),
+    ...(l.fillings ? { fillings: l.fillings } : {}),
   }));
 }
 
@@ -88,8 +118,9 @@ export function buildServerOrder(
   now: Date = new Date(),
   items: MenuItem[] = allItems,
   localSale: LocalSaleDay | null = null,
+  fillings: LiveFilling[] = [],
 ): BuildResult {
-  const resolved = resolveLines(request.lines, items);
+  const resolved = resolveLines(request.lines, items, fillings);
   if (!resolved.ok) return resolved;
 
   const dates = deliveryDatesFor(nowInZone(zonaHoraria, now), localSale);

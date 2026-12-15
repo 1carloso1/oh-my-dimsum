@@ -1,5 +1,6 @@
 "use client";
 
+import type { LiveFilling } from "@/lib/menu/types";
 import { useCallback, useState } from "react";
 import type { OrderDetails, OrderLine } from "@/types";
 import type { DetailErrors, OrderMessageInfo } from "@/lib/orderDetails";
@@ -20,6 +21,8 @@ interface Options {
   lines: OrderLine[];
   details: OrderDetails;
   info: OrderMessageInfo | null;
+  /** Rellenos visibles, para nombrarlos en el mensaje de WhatsApp. */
+  fillings?: LiveFilling[];
   /** Se llama cuando el pedido quedó guardado, ya con el mensaje armado (vaciar el pedido, recordarlo). */
   onSaved: () => void;
   /** Para pruebas. */
@@ -27,7 +30,7 @@ interface Options {
 }
 
 /** Orquesta el envío: guarda en el servidor y arma el mensaje de WhatsApp (con folio si se guardó). */
-export function useOrderSubmit({ lines, details, info, onSaved, fetchImpl }: Options) {
+export function useOrderSubmit({ lines, details, info, fillings = [], onSaved, fetchImpl }: Options) {
   const [state, setState] = useState<SubmitState>({ status: "idle" });
 
   const submit = useCallback(async () => {
@@ -35,7 +38,7 @@ export function useOrderSubmit({ lines, details, info, onSaved, fetchImpl }: Opt
     setState({ status: "sending" });
     const result = await submitOrder(lines, details, fetchImpl);
     if (result.kind === "ok") {
-      const href = buildWhatsAppLink(buildOrderMessage(lines, result.total, info, result.number));
+      const href = buildWhatsAppLink(buildOrderMessage(lines, result.total, info, result.number, fillings));
       setState({ status: "sent", number: result.number, total: result.total, href });
       onSaved();
     } else if (result.kind === "rejected") {
@@ -43,7 +46,7 @@ export function useOrderSubmit({ lines, details, info, onSaved, fetchImpl }: Opt
     } else {
       setState({ status: "failed", message: result.message, canRetry: result.retryable && !result.maybeSaved });
     }
-  }, [lines, details, info, fetchImpl, onSaved]);
+  }, [lines, details, info, fillings, fetchImpl, onSaved]);
 
   const reset = useCallback(() => setState({ status: "idle" }), []);
   return { state, submit, reset };

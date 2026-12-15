@@ -144,6 +144,7 @@ const dbRows = (r: MenuRows): Record<string, Reply> => ({
   menu_sheets: { data: r.sheets, error: null },
   menu_categories: { data: r.categories, error: null },
   menu_items: { data: r.items, error: null },
+  menu_fillings: { data: r.fillings ?? [], error: null },
 });
 
 describe("readMenuRows", () => {
@@ -216,5 +217,66 @@ describe("loadLiveMenu", () => {
     const db: MenuReader = { from: () => { throw new Error("red caída"); } };
     expect((await loadLiveMenu(db, TODAY)).source).toBe("code");
     await expect(loadLiveMenu(db, TODAY, { strict: true })).rejects.toBeInstanceOf(MenuUnavailableError);
+  });
+});
+
+describe("rellenos", () => {
+  const withRes = (patch: Partial<MenuRows["fillings"] extends (infer F)[] | undefined ? F : never> = {}): MenuRows => {
+    const r = rows();
+    r.fillings = r.fillings!.map((f) => (f.id === "res" ? { ...f, ...patch } : f));
+    return r;
+  };
+
+  it("el respaldo trae puerco visible y res oculta: con un solo relleno no se pregunta nada", () => {
+    expect(codeMenu().fillings.map((f) => f.id)).toEqual(["puerco"]);
+  });
+
+  it("al activar la res aparecen los dos, en orden", () => {
+    const menu = buildLiveMenu(withRes({ status: "disponible" }), TODAY);
+    expect(menu.fillings).toEqual([
+      expect.objectContaining({ id: "puerco", name: "Puerco", soldOut: false }),
+      expect.objectContaining({ id: "res", name: "Res", soldOut: false }),
+    ]);
+  });
+
+  it("agotado se ve pero marcado; 'agotado hoy' se reactiva al día siguiente; oculto no aparece", () => {
+    const hoy = withRes({ status: "agotado", sold_out_until: TODAY });
+    expect(buildLiveMenu(hoy, TODAY).fillings.find((f) => f.id === "res")?.soldOut).toBe(true);
+    expect(buildLiveMenu(hoy, "2026-12-14").fillings.find((f) => f.id === "res")?.soldOut).toBe(false);
+    expect(buildLiveMenu(withRes({ status: "oculto" }), TODAY).fillings.map((f) => f.id)).toEqual(["puerco"]);
+  });
+
+  it("sin la tabla de rellenos (falta correr el SQL) el menú sigue funcionando con el respaldo", async () => {
+    const db = fakeDb({
+      ...dbRows(codeMenuRows()),
+      menu_fillings: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.menu_fillings' in the schema cache" } },
+    });
+    const result = await readMenuRows(db);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.rows.fillings).toBeUndefined();
+    expect((await loadLiveMenu(db, TODAY, { strict: true })).fillings.map((f) => f.id)).toEqual(["puerco"]);
+  });
+
+  it("cualquier otro fallo al leer los rellenos se avisa (no se adivina)", async () => {
+    const db = fakeDb({ ...dbRows(codeMenuRows()), menu_fillings: { data: null, error: { code: "XX000", message: "boom" } } });
+    await expect(loadLiveMenu(db, TODAY, { strict: true })).rejects.toBeInstanceOf(MenuUnavailableError);
+  });
+
+  it("descarta filas de relleno con forma dudosa", async () => {
+    const r = rows();
+    const db = fakeDb({
+      ...dbRows(r),
+      menu_fillings: {
+        data: [
+          { id: "puerco", name: "Puerco", description: "", position: 10, status: "disponible", sold_out_until: null },
+          { id: "malo", name: "", description: "", position: 20, status: "disponible", sold_out_until: null },
+          { id: "raro", name: "Raro", description: "", position: 30, status: "roto", sold_out_until: null },
+        ],
+        error: null,
+      },
+    });
+    const result = await readMenuRows(db);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.rows.fillings?.map((f) => f.id)).toEqual(["puerco"]);
   });
 });

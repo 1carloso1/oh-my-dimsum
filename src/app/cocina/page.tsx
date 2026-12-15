@@ -11,7 +11,7 @@ import { nowInZone } from "@/lib/deliveryDates";
 import {
   filterByOrigin,
   groupOrders,
-  ordersSelect,
+  withFillingsFallback,
   originTabs,
   parseOrderRows,
   parseOrigin,
@@ -48,12 +48,14 @@ export default async function CocinaPage({
   // Con la sesión de la persona: las reglas de la base deciden qué ve. Solo pedidos activos.
   const supabase = await createClient();
   const [{ data, error }, staffCheck] = await Promise.all([
-    supabase
-      .from("orders")
-      .select(ordersSelect)
-      .in("status", kitchenStatuses)
-      .order("created_at", { ascending: true })
-      .limit(MAX_ORDERS),
+    withFillingsFallback((select) =>
+      supabase
+        .from("orders")
+        .select(select)
+        .in("status", kitchenStatuses)
+        .order("created_at", { ascending: true })
+        .limit(MAX_ORDERS),
+    ),
     supabase.rpc("is_staff"),
   ]);
   const active = parseOrderRows(data);
@@ -146,6 +148,11 @@ export default async function CocinaPage({
                   {group.production.pieces.map((p) => (
                     <li key={p.id}>
                       <span className="font-display text-3xl font-bold">{p.count}</span> {p.label}
+                    </li>
+                  ))}
+                  {group.production.fillings.map((f) => (
+                    <li key={`relleno-${f.name}`}>
+                      <span className="font-display text-3xl font-bold">{f.count}</span> de {f.name.toLowerCase()}
                     </li>
                   ))}
                   {group.production.others.map((o) => (

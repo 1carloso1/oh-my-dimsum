@@ -53,6 +53,7 @@ export async function POST(request: Request) {
   const result = await createWebOrder(await request.text(), {
     now: () => new Date(),
     items: liveItems(menu),
+    fillings: menu.fillings,
     findUnavailable: async (ids) => ids.filter((id) => menu.soldOutIds.includes(id)),
     findLocalSale: () => findActiveLocalSale(admin as unknown as LocalSaleReader),
     // El aviso al personal se manda después de responder al cliente (sin hacerlo esperar)
